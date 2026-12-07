@@ -27,6 +27,7 @@ AppsWarga app (hub repo: `nullifye/arcade`). Static site on GitHub Pages, no bui
 | Karom (carrom in 3D, against the AI or a friend) | [`karom/`](karom/) | https://nullifye.github.io/warga-games/karom/ |
 | Teka Negara (name the country lit up on a 3D globe) | [`teka-negara/`](teka-negara/) | https://nullifye.github.io/warga-games/teka-negara/ |
 | Hikayat Warga (a life sim, year by year; the longest family legacy scores most) | [`simulasi-hidup/`](simulasi-hidup/) | https://nullifye.github.io/warga-games/simulasi-hidup/ |
+| Cantum (puzzle platformer: join torn map pieces, walk to the lecture hall) | [`cantum/`](cantum/) | https://nullifye.github.io/warga-games/cantum/ |
 
 The site root redirects to the hub. Each game shows its version at the bottom of its home
 screen (tap it for a fresh reload); bump it when the game changes.
@@ -133,6 +134,7 @@ The hub's `supabase/arked.sql` explains each limit; keep it in step with any sco
 | Karom | 2,000 | 200 |
 | Teka Negara | 300,000 | 2,500 |
 | Hikayat Warga | 30,000 | 1,000 |
+| Cantum | 10,000 | 400 |
 
 ## Teka Kata
 
@@ -1487,3 +1489,47 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   more; a new kind of change is added there once. The "plug-ins" tests check every entry of
   every list (unique ids, its fields, that it runs, and that each `h.<name>` it calls exists),
   so a new one is tested without a new test.
+
+## Cantum
+
+- A puzzle platformer. Each level is a campus map torn into square pieces on a cutting mat, on a
+  grid of slots. Drag a piece to another slot: a **tab** must meet a **socket** in the same place
+  along the edge (or an empty slot), never a flat edge or another tab. Where a tab meets a socket
+  the openings on that edge become a way through; elsewhere they are wall. Tap a piece to turn
+  it a quarter turn clockwise (one move; the start and door rooms never turn). Nothing on screen
+  says why a piece won't go somewhere: working that out is the puzzle.
+- The student walks, jumps (two tiles up, three across) and falls through the joined pieces in
+  real time, to the Dewan Kuliah door, which may need the **kad matrik** first. One-way planks
+  are stood on from above (↓ drops through); spikes send the student back to the start, and so
+  does a knock from a swinging lamp or a touch from the **hantu**, a ghost that dozes for two
+  seconds after each start and then floats after the student through the map's open space only:
+  around its room, and into the next room only where the pieces are joined (a closed opening or
+  gate stops it). Shut off from the student, it presses against the nearest wall. It belongs to
+  its piece, so moving or turning that piece carries it along. Fans blow the
+  student up their column of air; a switch opens the level's gates. The piece the student is in
+  (or right next to) can't be moved, and neither can a pinned one.
+- Every level is **made up afresh** each time it opens, and again on Ulang (`cantum/js/generate.js`):
+  a random board (3×3 at the start of a run, up to 5×5 by level 9), a random route of rooms from
+  the student's start to the Dewan Kuliah door built from the rooms in `cantum/js/levels.js` and
+  their mirror images (each room's exit openings meeting the next room's entry exactly), random
+  tabs, sockets and flats on every edge, hazards on the route (lamps, spikes, fans, a gate whose
+  switch is put somewhere reachable before it), maybe the kad matrik on the way, maybe the hantu,
+  and decoy rooms to about 80% of the board. Routes, hazards, the card and the hantu all get
+  longer and more likely through a run. The finished route is checked with the student's reach
+  (`cantum/js/reach.js`, a cautious tile model of the jumps) before it's used.
+- Then `shuffleLevel` (puzzle.js) scrambles it with 60 random legal moves and quarter turns,
+  never touching the pieces around S. Each of those moves can be undone by the player standing at
+  S, so every shuffle has a solution. `levels.test.mjs` generates levels across a run by seed and
+  checks each is well formed and walkable (by `cantum/tests/solver.mjs`), undoes shuffles move by
+  move, and replays the real physics to the door in one level of each stage.
+- Music, composed in code (`cantum/js/sound.js`, no audio files, nothing borrowed or licensed):
+  an original, hopeful ballad at 76 bpm in D major, picked guitar-like chords on a plain
+  four-chord loop with a soft piano melody made up as it plays. It builds a layer at a time (bass,
+  melody, a warm swell) and falls back to just the picking, round and round. It starts at the
+  first tap, fades out when the tab is hidden, and has its own Muzik switch beside Bunyi.
+- Score per level: 400 for reaching the door, up to 300 for speed (−4 a second) and up to 300
+  for few moves (−15 a move; levels are random, so there is no fixed par); 9 levels, so at most
+  9,000. Ulang deals a whole new level (time and moves carry on); Langkau skips a level for 0 points.
+  Leaving a run with points records it.
+- Rules in `cantum/js/puzzle.js`, drawing in `scene.js`. `?tahap=N` on localhost starts at
+  level N (not recorded).
