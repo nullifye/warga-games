@@ -236,10 +236,6 @@ body[data-screen='game'] {
 }
 
 /* The Rehat card: its title, then the buttons. */
-.ct-card h2.ct-pause-title {
-  margin-bottom: 14px;
-}
-
 .ct-clock {
   display: inline-flex;
   align-items: center;
@@ -298,7 +294,7 @@ body[data-screen='game'] {
 }
 
 .ct-card h2 {
-  margin: 0;
+  margin: 0 0 14px; /* room before the button (or the level's worth) under it */
   font-size: 1.45rem;
   font-weight: 800;
 }
@@ -562,10 +558,6 @@ body[data-screen='game'] {
   height: 15px;
 }
 
-.ct-moves.over b {
-  color: var(--bad);
-}
-
 .ct-stage canvas {
   cursor: grab;
 }
@@ -574,8 +566,8 @@ body[data-screen='game'] {
   cursor: grabbing;
 }
 
-/* The level card: par, and what the points are for. */
-.ct-card .ct-par {
+/* The level card: what its points are worth (later levels more). */
+.ct-card .ct-worth {
   display: table;
   margin: 0 auto 14px;
   padding: 3px 10px;
@@ -584,21 +576,6 @@ body[data-screen='game'] {
   font-weight: 700;
   background: var(--bg-2);
   color: var(--ink-2);
-}
-
-.ct-card .ct-points {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  margin: 4px 0 14px;
-  font-size: 0.75rem;
-  color: var(--ink-2);
-}
-
-.ct-card .ct-points b {
-  display: block;
-  font-size: 1.05rem;
-  color: var(--ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

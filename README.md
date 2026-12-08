@@ -136,7 +136,7 @@ The hub's `supabase/arked.sql` explains each limit; keep it in step with any sco
 | Teka Negara | 300,000 | 2,500 |
 | Huffaz Cilik | 1,650 | 200 |
 | Hikayat Warga | 30,000 | 1,000 |
-| Cantum | 10,000 | 400 |
+| Cantum | 20,000 | 500 |
 
 ## Teka Kata
 
@@ -1666,7 +1666,9 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   seconds after each start and then floats after the student through the map's open space only:
   around its room, and into the next room only where the pieces are joined (a closed opening or
   gate stops it). Shut off from the student, it presses against the nearest wall. It belongs to
-  its piece, so moving or turning that piece carries it along. Fans blow the
+  its piece, so moving or turning that piece carries it along. Sent back to the start while a
+  piece is being dragged, the piece goes back down first, so S and the ghosts are always on
+  the mat. Fans blow the
   student up their column of air; a switch opens the level's gates. The piece the student is in
   (or right next to) can't be moved, and neither can a pinned one.
 - Every level is **made up afresh** each time it opens, and again on Ulang (`cantum/js/generate.js`):
@@ -1680,7 +1682,9 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   (`cantum/js/reach.js`, a cautious tile model of the jumps) before it's used.
 - Then `shuffleLevel` (puzzle.js) scrambles it with 60 random legal moves and quarter turns,
   never touching the pieces around S. Each of those moves can be undone by the player standing at
-  S, so every shuffle has a solution. `levels.test.mjs` generates levels across a run by seed and
+  S, so every shuffle has a solution. A scramble that leaves the way already open (up to half of
+  them on the small boards) is thrown away and another made (`playLevel`, `solvedAsIs` in
+  generate.js): there would be no puzzle, and a free door to farm. `levels.test.mjs` generates levels across a run by seed and
   checks each is well formed and walkable (by `cantum/tests/solver.mjs`), undoes shuffles move by
   move, and replays the real physics to the door in one level of each stage.
 - Music, composed in code (`cantum/js/sound.js`, no audio files, nothing borrowed or licensed):
@@ -1689,8 +1693,14 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   melody, a warm swell) and falls back to just the picking, round and round. It starts at the
   first tap, fades out when the tab is hidden, and has its own Muzik switch beside Bunyi.
 - Score per level: 400 for reaching the door, up to 300 for speed (−4 a second) and up to 300
-  for few moves (−15 a move; levels are random, so there is no fixed par); 9 levels, so at most
-  9,000. Ulang deals a whole new level (time and moves carry on); Langkau skips a level for 0 points.
-  Leaving a run with points records it.
+  for few moves (−15 a move; levels are random, so there is no fixed par), × the level's worth
+  (`levelX`: ×1 at level 1, a quarter more each level, ×3 at level 9; shown on the level's
+  card), so a whole run earns at most 18,000 and replaying level 1 isn't the way up the board.
+  Ulang deals a whole new level (time and moves carry on); Langkau skips a level for 0 points.
+  Leaving a run with points records it, its time rounded up.
+- Score limits: 18,000 a run: **20,000**. The fastest each level can be walked (a search over
+  the real physics, the way already open) is about 2.3 s at levels 1–2, 3.8 s at 3, 5.1–5.4 s at
+  4–5, 6–7 s at 6–8 and 8.7 s at 9; levels need at least one move now, so a run's best is about 440 a second
+  (levels 1 and 2 in under 5 s): **500**.
 - Rules in `cantum/js/puzzle.js`, drawing in `scene.js`. `?tahap=N` on localhost starts at
   level N (not recorded).

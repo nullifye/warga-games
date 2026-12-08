@@ -4,7 +4,7 @@
 // the hantu, and look-alike decoy rooms around it. Every edge's tabs and sockets are random too.
 // The route is checked with the student's reach (reach.js) before the level is used, so it can
 // always be done; shuffleLevel (puzzle.js) then scrambles it in ways that can always be undone.
-import { P, DIRS, createState, canPlace, rebuildGrid, setTurn, tileAt } from './puzzle.js';
+import { P, DIRS, createState, canPlace, rebuildGrid, setTurn, tileAt, checkLevel, shuffleLevel } from './puzzle.js';
 import { reach, touches } from './reach.js';
 import { ROOM } from './levels.js';
 
@@ -145,7 +145,7 @@ function reachable(s) {
 const putTile = (map, x, y, ch) => map.map((row, j) => (j === y ? row.slice(0, x) + ch + row.slice(x + 1) : row));
 
 /**
- * Level n (0-based) of a run, made from `rand`: { name, cols, rows, par: 0, pieces } with the
+ * Level n (0-based) of a run, made from `rand`: { name, cols, rows, pieces } with the
  * pieces where they make the way through (shuffleLevel scrambles them).
  */
 export function generateLevel(n, rand = Math.random) {
@@ -163,7 +163,7 @@ export function generateLevel(n, rand = Math.random) {
       joins[i + 1][(d + 2) % 4] = tab ? 's' : 't';
     }
     let pieces = path.map((p, i) => ({ id: `r${i}`, edges: edgesFor(rand, p.kind, joins[i]), slot: [p.c, p.r], map: p.kind.map }));
-    const level = { name: pick(rand, NAMES), cols, rows, par: 0, pieces };
+    const level = { name: pick(rand, NAMES), cols, rows, pieces };
     let s = createState(level);
     if (!s.pieces.every((p) => canPlace(s, p, p.c, p.r))) continue;
     // The gate's switch: somewhere the student gets to with the gate still shut.
@@ -237,4 +237,34 @@ export function generateLevel(n, rand = Math.random) {
     return level;
   }
   throw new Error(`no level ${n} could be made`);
+}
+
+/**
+ * Whether a level can be done as it lies, no piece moved: the switch and the card as the student
+ * finds them (the same cautious reach as the generator's check).
+ */
+export function solvedAsIs(level) {
+  const s = createState(level);
+  let all = reachable(s);
+  if (touches(s, all, 'T')) {
+    s.gateOpen = true;
+    all = reachable(s);
+  }
+  return touches(s, all, 'E') && (!s.needsKey || touches(s, all, 'K'));
+}
+
+/**
+ * Level n of a run, ready to play: made up, checked and scrambled (puzzle.js shuffleLevel). A
+ * scramble that leaves the way through already open is thrown away: there would be no puzzle,
+ * and a free door to farm points from.
+ */
+export function playLevel(n, rand = Math.random) {
+  for (let tries = 0; tries < 40; tries++) {
+    const level = checkLevel(generateLevel(n, rand));
+    for (let k = 0; k < 6; k++) {
+      const sh = shuffleLevel(level, rand);
+      if (!solvedAsIs(sh)) return sh;
+    }
+  }
+  throw new Error(`no level ${n} could be scrambled`);
 }

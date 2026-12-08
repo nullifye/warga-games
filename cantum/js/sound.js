@@ -162,7 +162,7 @@ export function startMusic() {
   wet.gain.value = 0.28;
   echo.connect(fb).connect(echo);
   echo.connect(wet).connect(out);
-  music = { out, echo, next: ctx.currentTime + 0.1, n: 0, note: 3, phrase: [] };
+  music = { out, echo, nodes: [warm, echo, fb, wet], next: ctx.currentTime + 0.1, n: 0, note: 3, phrase: [] };
   music.timer = setInterval(schedule, 100);
   schedule();
 }
@@ -177,7 +177,9 @@ export function stopMusic() {
   m.out.gain.cancelScheduledValues(now);
   m.out.gain.setValueAtTime(m.out.gain.value, now);
   m.out.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
-  setTimeout(() => m.out.disconnect(), 1500);
+  // Every node of this graph let go (the echo feeds itself, so it would keep the rest alive):
+  // a new one is built each time the music starts again.
+  setTimeout(() => { for (const n of [m.out, ...m.nodes]) n.disconnect(); }, 1500);
 }
 
 /** A plucked string: bright at first, dulling and dying away. */

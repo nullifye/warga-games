@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { generateLevel, levelSize, seeded } from '../js/generate.js';
-import { P, PLAYER, DT, GHOST, checkLevel, createState, step, canPlace, movePiece, turnPiece, tileAt, fits, joins, levelPoints, lockReason, lamps, ghostsAwake, shuffleLevel } from '../js/puzzle.js';
+import { generateLevel, levelSize, seeded, playLevel, solvedAsIs } from '../js/generate.js';
+import { P, PLAYER, DT, GHOST, checkLevel, createState, step, canPlace, movePiece, turnPiece, tileAt, fits, joins, levelPoints, lockReason, lamps, ghostsAwake, shuffleLevel, levelX, MAX_LEVEL, BOARD_LIMITS } from '../js/puzzle.js';
 import { solve } from './solver.mjs';
 
 // Levels are made up afresh every time (generate.js): these check a spread of them, by seed.
@@ -71,7 +71,7 @@ const room = (rows) => BOX.map((row, y) => rows[y] ?? row);
 const START = room({ 4: '#......o', 5: '#......o', 6: '#S.....o' });
 const DOOR = room({ 4: 'o......#', 5: 'o......#', 6: 'o.....E#' });
 const HALL = room({ 4: 'o......o', 5: 'o......o', 6: 'o......o' });
-const mini = (cols, pieces) => checkLevel({ name: 'mini', cols, rows: 1, par: 0, pieces });
+const mini = (cols, pieces) => checkLevel({ name: 'mini', cols, rows: 1, pieces });
 
 test('an opening is a wall until the piece beside it joins', () => {
   const s = createState(mini(3, [
@@ -132,6 +132,41 @@ test('points: 400 to finish, up to 300 for speed and 300 for few moves', () => {
   assert.equal(levelPoints(10, 0), 960);
   assert.equal(levelPoints(0, 10), 850);
   assert.equal(levelPoints(200, 40), 400);
+});
+
+test('later levels are worth more: ×1 at level 1 up to ×3 at level 9', () => {
+  assert.deepEqual([0, 1, 4, 8].map(levelX), [1, 1.25, 2, 3]);
+  assert.equal(levelPoints(0, 0, 8), 3000);
+  assert.equal(levelPoints(200, 40, 4), 800);
+  assert.ok(levelPoints(10, 2, 1) > levelPoints(10, 2, 0));
+});
+
+test('a run stays within the board\'s limits, even played as fast as the physics allows', () => {
+  const run = Array.from({ length: 9 }, (_, n) => MAX_LEVEL(n)).reduce((a, b) => a + b, 0);
+  assert.equal(run, 18000);
+  assert.ok(run <= BOARD_LIMITS.maxPoints);
+  // The least time each level can be walked to the door (a search over step() with the way
+  // already open, 40 levels each). Every level needs a move now,
+  // and a run's time is rounded up (main.js): after any level, the points so far over the time so
+  // far stay under the limit.
+  const FASTEST_S = [2.32, 2.33, 3.82, 5.13, 5.35, 7.08, 6.84, 6.19, 8.68];
+  let points = 0;
+  let seconds = 0;
+  FASTEST_S.forEach((t, n) => {
+    points += levelPoints(t, 1, n);
+    seconds += t;
+    assert.ok(points / Math.ceil(seconds) <= BOARD_LIMITS.maxPerSec, `after level ${n + 1}: ${points} in ${seconds.toFixed(2)} s`);
+  });
+});
+
+test('a level is never dealt with its way already open: there is always a puzzle', () => {
+  for (let n = 0; n < 9; n++) {
+    for (let k = 1; k <= 6; k++) {
+      const l = playLevel(n, seeded(k * 6151 + n * 31));
+      assert.ok(!solvedAsIs(l), `level ${n + 1}, deal ${k}: open by the grid model`);
+      assert.equal(solve(l, { maxMoves: 0 }), null, `level ${n + 1}, deal ${k}: open by the solver`);
+    }
+  }
 });
 
 /**

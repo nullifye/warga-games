@@ -282,8 +282,12 @@ function moveGhost(s, g, field) {
   rehomeGhost(s, g);
 }
 
-/** Back to the start: the student at S, the ghosts at H, asleep again. */
-function respawn(s) {
+/**
+ * Back to the start: the student at S, the ghosts at H, asleep again. Every piece must be on the
+ * mat (S's piece lifted would put the student nowhere; a ghost's, lose the ghost): the game puts
+ * a dragged piece back and calls this again.
+ */
+export function respawn(s) {
   s.player = spawn(s);
   s.ghosts = ghostStarts(s);
   s.ghostMap = null;
@@ -477,7 +481,12 @@ export const FAN = { reach: 6, lift: 75, top: -6.5 };
 
 /** The air each fan blows up through: a Set of "x,y" world tiles (from the fan up, to a wall). */
 export function updrafts(s) {
+  // Asked for every physics step and every frame: worked out again only when the layout or the
+  // gates change (the solver and reach.js move pieces about, so the key is the layout itself).
+  const key = `${s.gateOpen}|${s.pieces.map((p) => `${p.c},${p.r},${p.rot}`).join(';')}`;
+  if (s.draftMemo?.key === key) return s.draftMemo.out;
   const out = new Set();
+  s.draftMemo = { key, out };
   for (const p of s.pieces) {
     if (p.c == null || !p.map.some((row) => row.includes('F'))) continue;
     p.map.forEach((row, ly) => [...row].forEach((ch, lx) => {
@@ -641,15 +650,25 @@ export function step(s, input) {
   return ev;
 }
 
+/** What a level's points are worth through a run: ×1 at level 1, a quarter more each level, ×3 at 9. */
+export const levelX = (n) => 1 + Math.max(0, n) / 4;
+
 /**
- * Points for a level: 400 for reaching the door, up to 300 for speed (−4 a second) and up to 300
- * for few moves (−15 a move: the layout is shuffled afresh, so there's no fixed par to beat).
+ * Points for level n (0-based): 400 for reaching the door, up to 300 for speed (−4 a second) and
+ * up to 300 for few moves (−15 a move: the layout is shuffled afresh, so there's no fixed par to
+ * beat), all × levelX(n). Later levels are bigger and harder, so worth more: playing level 1 over
+ * and over isn't the way up the board.
  */
-export function levelPoints(seconds, moves) {
+export function levelPoints(seconds, moves, n = 0) {
   const speed = Math.max(0, Math.round(300 - 4 * seconds));
   const tidy = Math.max(0, 300 - 15 * moves);
-  return 400 + speed + tidy;
+  return Math.round((400 + speed + tidy) * levelX(n));
 }
+
+/** The most one level can earn (at once, no moves); a whole run of 9: 18,000. */
+export const MAX_LEVEL = (n) => levelPoints(0, 0, n);
+/** The hub's limits for a round (arked_games: README, tested against the levels). */
+export const BOARD_LIMITS = { maxPoints: 20000, maxPerSec: 500 };
 
 // ---------- a fresh shuffle each time ----------
 
@@ -658,8 +677,7 @@ export function levelPoints(seconds, moves) {
  * turns of a piece that fits every way round where it lies) away from the layout in the level,
  * which is solvable. Every one of those moves can be undone from the start, with the student
  * standing at S (pieces near S and pinned ones never move), so the shuffle always has a
- * solution: par is the level's par plus the moves that undo it (an upper bound). Also returns the moves
- * that undo it, for the tests.
+ * solution. Also returns the moves that undo it, for the tests.
  */
 export function shuffleLevel(level, rand = Math.random, steps = 60) {
   const s = createState(level);
@@ -683,7 +701,6 @@ export function shuffleLevel(level, rand = Math.random, steps = 60) {
   };
   const undo = [];
   let last = null;
-  let made = 0;
   for (let n = 0; n < steps; n++) {
     const opts = [];
     for (const p of s.pieces) {
@@ -701,7 +718,6 @@ export function shuffleLevel(level, rand = Math.random, steps = 60) {
       setTurn(o.p, o.p.rot + 1);
       undo.unshift({ id: o.p.id, turns: 3 });
       last = null;
-      made += 2; // three turns to undo one
     } else {
       undo.unshift({ id: o.p.id, c: o.p.c, r: o.p.r });
       last = { p: o.p, c: o.p.c, r: o.p.r };
@@ -709,12 +725,10 @@ export function shuffleLevel(level, rand = Math.random, steps = 60) {
       o.p.r = o.r;
       rebuildGrid(s);
     }
-    made++;
   }
   const byId = new Map(s.pieces.map((p) => [p.id, p]));
   return {
     ...level,
-    par: level.par + made,
     pieces: level.pieces.map((p) => {
       const q = byId.get(p.id);
       return { ...p, slot: [q.c, q.r], rot: q.rot };

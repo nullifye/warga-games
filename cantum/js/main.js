@@ -1,8 +1,8 @@
 // Cantum: screens, the game loop, dragging pieces, the student's controls, results and the board.
 // A run goes through the levels in order; each level's points come from reaching the door, its
 // time and its moves (puzzle.js levelPoints). Leaving a run with points records it.
-import { P, DT, PLAYER, createState, step, canPlace, rebuildGrid, pieceAt, lockReason, turnPiece, levelPoints, checkLevel, shuffleLevel, syncGhosts } from './puzzle.js';
-import { generateLevel } from './generate.js';
+import { P, DT, PLAYER, createState, step, canPlace, rebuildGrid, pieceAt, lockReason, turnPiece, levelPoints, levelX, syncGhosts, respawn } from './puzzle.js';
+import { playLevel } from './generate.js';
 import { createFx, say, burst, drawScene } from './scene.js';
 import { setMuted, unlockSound as unlockAudio, play as playSound, setMusic, startMusic, stopMusic } from './sound.js';
 import { initAppsWarga, appsWargaHaptic, appsWargaShare, closeMiniApp, notifyAppReady } from '../../shared/appswarga.js';
@@ -92,7 +92,10 @@ const atStake = () => Boolean(game && game.phase !== 'over' && game.score > 0);
 /** ‹ or Back with points: the first press pauses; a second, while paused, ends and records. */
 function requestLeave() {
   if (game.phase === 'paused') return finish(false);
-  if (game.phase === 'ready' || game.phase === 'between') return showPause();
+  // Between levels (a win's 1.3 s): wait for the next level's card; a pause card now would let
+  // Langkau or Ulang race the move on to the next level.
+  if (game.phase === 'between') return;
+  if (game.phase === 'ready') return showPause();
   pause();
 }
 
@@ -167,8 +170,8 @@ function level() {
   return game.lv;
 }
 
-/** A brand-new level for this stage of the run (board, route, hazards, all of it), scrambled. */
-const shuffled = () => shuffleLevel(checkLevel(generateLevel(game.index)));
+/** A brand-new level for this stage of the run (board, route, hazards, all of it), scrambled, never already open. */
+const shuffled = () => playLevel(game.index);
 
 function openLevel() {
   game.lv = shuffled();
@@ -177,7 +180,6 @@ function openLevel() {
   game.fx = createFx();
   game.levelTime = 0;
   game.phase = 'ready';
-  game.pauseWanted = false;
   renderHud();
   draw(performance.now(), 0);
   const card = h('div');
@@ -185,6 +187,8 @@ function openLevel() {
     h('p', 'ct-level', `Tahap ${game.index + 1}/${COUNT}`),
     h('h2', null, lv.name),
   );
+  // Later levels are worth more (puzzle.js levelX).
+  if (game.index > 0) card.append(h('p', 'ct-worth', `Mata ×${levelX(game.index)}`));
   const btn = h('button', 'btn btn-gold', game.index === 0 || TEST_LEVEL ? 'Mula' : 'Teruskan');
   btn.type = 'button';
   btn.addEventListener('click', start);
@@ -205,17 +209,14 @@ function start() {
   rafId = requestAnimationFrame(loop);
 }
 
-/** Pause, when the player looks away or presses Back. */
+/** Pause, when the player looks away or presses Back (between levels, the next one opens on its own card). */
 function pause() {
-  if (!game) return;
-  if (game.phase === 'between') game.pauseWanted = true;
-  if (game.phase === 'running') showPause();
+  if (game?.phase === 'running') showPause();
 }
 
 function showPause() {
   dropDrag(false);
   game.phase = 'paused';
-  game.pauseWanted = false;
   releaseAll();
   playSound('rest');
   const card = h('div');
@@ -299,6 +300,7 @@ function onEvent(e) {
       playSound('locked');
       break;
     case 'spike':
+      settleRespawn();
       playSound('spike');
       appsWargaHaptic('notification', 'error');
       fx.shake = 0.8;
@@ -306,6 +308,7 @@ function onEvent(e) {
       say(fx, e.x, e.y - 0.6, 'Aduh, duri!', '#fff');
       break;
     case 'lamp':
+      settleRespawn();
       playSound('lamp');
       appsWargaHaptic('notification', 'error');
       fx.shake = 0.8;
@@ -313,6 +316,7 @@ function onEvent(e) {
       say(fx, e.x, e.y - 0.6, 'Bonk! Lampu!', '#fff');
       break;
     case 'ghost':
+      settleRespawn();
       playSound('ghost');
       appsWargaHaptic('notification', 'error');
       fx.shake = 0.9;
@@ -329,7 +333,7 @@ function onEvent(e) {
       dropDrag(false);
       releaseAll();
       const lv = level();
-      const points = levelPoints(game.levelTime, s.moves);
+      const points = levelPoints(game.levelTime, s.moves, game.index);
       game.score += points;
       game.moves += s.moves;
       game.cleared.push({ name: lv.name, moves: s.moves, seconds: game.levelTime, points });
@@ -339,6 +343,7 @@ function onEvent(e) {
       burst(fx, cx, cy + 0.5, '#9dffb0', 22);
       say(fx, cx, cy - 0.4, `Sampai! +${points}`, '#ffd54a');
       later(() => {
+        if (game.phase !== 'between') return;
         if (last) return finish(true);
         game.index += 1;
         openLevel();
@@ -368,6 +373,16 @@ function skipLevel() {
   openLevel();
 }
 
+/**
+ * Sent back to the start while a piece is up in a drag: that piece goes back down first (it may
+ * be S's, or hold a ghost), then the start again, with every piece on the mat.
+ */
+function settleRespawn() {
+  if (!game?.drag?.lifted) return;
+  dropDrag(false);
+  respawn(game.s);
+}
+
 /** Runs `fn` after `ms`, unless the game was left meanwhile. */
 function later(fn, ms) {
   const g = game;
@@ -387,7 +402,9 @@ function finish(allDone) {
     moves: g.moves,
     reached: g.index + 1,
     total: COUNT,
-    seconds: Math.max(1, Math.round(g.totalTime)),
+    // Up, not to the nearest: a fast level rounded down would look faster than it can be played
+    // (the board's per-second limit).
+    seconds: Math.max(1, Math.ceil(g.totalTime)),
     submit: { status },
   };
   const best = storeGet(K.best, null);
@@ -542,10 +559,15 @@ function draw(t, dt) {
   game.L = drawScene($('#mat').getContext('2d'), view, game.s, game.fx, t / 1000, dt, game.drag);
 }
 
+/** Sets an element's text only when it changes (renderHud runs every frame). */
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+
 function renderHud() {
   if (!game) return;
-  $('#game-title').textContent = `Tahap ${game.index + 1}/${COUNT}`;
-  $('#game-sub').textContent = `${fmt(game.score)} mata`;
+  setText($('#game-title'), `Tahap ${game.index + 1}/${COUNT}`);
+  setText($('#game-sub'), `${fmt(game.score)} mata`);
   const moves = game.s?.moves ?? 0;
   const el = $('#moves');
   const text = `Langkah ${moves}`;
@@ -553,7 +575,7 @@ function renderHud() {
     el.dataset.text = text;
     el.replaceChildren('Langkah ', h('b', null, String(moves)));
   }
-  $('#clock').textContent = formatTime(game.levelTime);
+  setText($('#clock'), formatTime(game.levelTime));
 }
 
 // ---------- controls ----------
@@ -754,6 +776,8 @@ function init() {
   mat.addEventListener('pointermove', onPointerMove);
   mat.addEventListener('pointerup', onPointerUp);
   mat.addEventListener('pointercancel', () => dropDrag(false));
+  // Capture lost mid-drag (the page hidden, a system gesture): the piece goes back, as on cancel.
+  mat.addEventListener('lostpointercapture', (e) => { if (game?.drag?.id === e.pointerId) dropDrag(false); });
   mat.addEventListener('contextmenu', (e) => e.preventDefault());
 
   $('#res-again').addEventListener('click', () => go('main', true));

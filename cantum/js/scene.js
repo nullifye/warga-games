@@ -99,7 +99,11 @@ function openNow(s, p, lx, ly) {
   return Boolean(n && n !== p && joins(p.edges[d], n.edges[(d + 2) % 4]));
 }
 
-function drawTiles(ctx, s, p, x, y, ts, t, placed) {
+/**
+ * A piece's tiles. `still`: leave out the ones that move (the card bobbing, the fans turning),
+ * for the cached layer; drawMoving draws those every frame.
+ */
+function drawTiles(ctx, s, p, x, y, ts, t, placed, still = false) {
   const solidAt = (lx, ly) => {
     if (lx < 0 || ly < 0 || lx >= P || ly >= P) return true;
     const ch = p.map[ly][lx];
@@ -153,11 +157,11 @@ function drawTiles(ctx, s, p, x, y, ts, t, placed) {
           ctx.stroke();
         }
       } else if (ch === 'K' && !s.hasKey) {
-        drawCard(ctx, px + ts / 2, py + ts * 0.5 + Math.sin(t * 3) * ts * 0.12, ts);
+        if (!still) drawCard(ctx, px + ts / 2, py + ts * 0.5 + Math.sin(t * 3) * ts * 0.12, ts);
       } else if (ch === 'E') {
         drawDoor(ctx, px, py, ts, s.needsKey && !s.hasKey);
       } else if (ch === 'F') {
-        drawFan(ctx, px, py, ts, t);
+        if (!still) drawFan(ctx, px, py, ts, t);
       } else if (ch === 'T') {
         // The switch: a red button on the floor, pressed flat once used.
         ctx.fillStyle = '#5b6170';
@@ -182,6 +186,17 @@ function drawTiles(ctx, s, p, x, y, ts, t, placed) {
         ctx.fillStyle = '#3d4352';
         ctx.fillRect(px + ts * 0.35, py, ts * 0.3, ts * 0.14);
       }
+    }
+  }
+}
+
+/** Only the tiles that move (the card, the fans), over a piece drawn still in the cached layer. */
+function drawMoving(ctx, s, p, x, y, ts, t) {
+  for (let ly = 0; ly < P; ly++) {
+    for (let lx = 0; lx < P; lx++) {
+      const ch = p.map[ly][lx];
+      if (ch === 'K' && !s.hasKey) drawCard(ctx, x + lx * ts + ts / 2, y + ly * ts + ts * 0.5 + Math.sin(t * 3) * ts * 0.12, ts);
+      else if (ch === 'F') drawFan(ctx, x + lx * ts, y + ly * ts, ts, t);
     }
   }
 }
@@ -399,21 +414,13 @@ function drawStudent(ctx, pl, L, t, holding) {
   ctx.restore();
 }
 
-/**
- * The whole scene. drag: { piece, px, py (its top-left in px), slot: [c, r] | null, ok }.
- */
-export function drawScene(ctx, view, s, fx, t, dt, drag) {
-  const L = layout(view, s);
-  const { ts, ox, oy } = L;
-  ctx.save();
-  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-  ctx.clearRect(0, 0, view.w, view.h);
-  if (fx.shake > 0) {
-    fx.shake = Math.max(0, fx.shake - dt * 3);
-    ctx.translate((Math.random() - 0.5) * fx.shake * 8, (Math.random() - 0.5) * fx.shake * 8);
-  }
+const TURN_S = 0.18; // a turned piece's last quarter, spun in
+/** Reduced motion asked for: no screen shake, no spin (the piece just shows turned). */
+const calm = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+let cache = null; // the mat and the still pieces: { s, key, canvas }
 
-  // The cutting mat, with its grid, and a dashed square for each slot.
+/** The cutting mat, with its grid, and a dashed square for each slot. */
+function drawMat(ctx, s, { ts, ox, oy }) {
   const mw = s.cols * P * ts;
   const mh = s.rows * P * ts;
   const m = ts * 1.2;
@@ -439,64 +446,105 @@ export function drawScene(ctx, view, s, fx, t, dt, drag) {
     ctx.strokeRect(ox + c * P * ts + ts * 0.25, oy + r * P * ts + ts * 0.25, P * ts - ts * 0.5, P * ts - ts * 0.5);
   }
   ctx.setLineDash([]);
+}
+
+/** A piece at (x, y) px: paper and shadow, its tiles, its outline and any pin. */
+function drawPiece(ctx, s, p, x, y, ts, t, lifted, still = false) {
+  const path = piecePath(p, x, y, ts);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = lifted ? ts * 1.4 : ts * 0.35;
+  ctx.shadowOffsetY = lifted ? ts * 0.7 : ts * 0.15;
+  ctx.fillStyle = PAPER;
+  ctx.fill(path);
+  ctx.restore();
+  ctx.save();
+  ctx.clip(path);
+  drawTiles(ctx, s, p, x, y, ts, t, !lifted, still);
+  ctx.restore();
+  ctx.lineWidth = Math.max(1, ts * 0.07);
+  ctx.strokeStyle = 'rgba(60, 45, 20, 0.45)';
+  ctx.stroke(path);
+  if (p.pin) {
+    // A drawing pin in the top-left corner.
+    const px = x + ts * 1.1;
+    const py = y + ts * 1.1;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.arc(px + ts * 0.12, py + ts * 0.15, ts * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e8384f';
+    ctx.beginPath();
+    ctx.arc(px, py, ts * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath();
+    ctx.arc(px - ts * 0.13, py - ts * 0.13, ts * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/**
+ * The whole scene. drag: { piece, px, py (its top-left in px), slot: [c, r] | null, ok }.
+ */
+export function drawScene(ctx, view, s, fx, t, dt, drag) {
+  const L = layout(view, s);
+  const { ts, ox, oy } = L;
+  ctx.save();
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  ctx.clearRect(0, 0, view.w, view.h);
+  if (fx.shake > 0) {
+    fx.shake = Math.max(0, fx.shake - dt * 3);
+    if (!calm()) ctx.translate((Math.random() - 0.5) * fx.shake * 8, (Math.random() - 0.5) * fx.shake * 8);
+  }
+
+  // A piece just turned spins its last quarter in, around its middle (not with reduced motion).
+  if (calm()) fx.turns.clear();
+  for (const [p, at] of fx.turns) if (t - at >= TURN_S) fx.turns.delete(p);
+  const spinning = (p) => fx.turns.has(p);
+  const lifted = drag?.lifted ? drag.piece : null;
+  const live = (p) => p === lifted || spinning(p);
+
+  // The mat and every piece lying still on it, drawn once into a layer and reused until
+  // something there changes (a piece moves or turns, the card is taken, the switch pressed):
+  // the paper, walls and shadows are most of the drawing, and redrawing them every frame is
+  // too much for a small phone.
+  const key = [view.w, view.h, view.dpr, ts, ox, oy, s.hasKey, s.gateOpen,
+    s.pieces.map((p) => (live(p) ? '-' : `${p.c},${p.r},${p.rot}`)).join(';')].join('|');
+  if (!cache || cache.s !== s || cache.key !== key) {
+    cache = { s, key, canvas: cache?.canvas ?? document.createElement('canvas') };
+    const c = cache.canvas;
+    c.width = Math.round(view.w * view.dpr);
+    c.height = Math.round(view.h * view.dpr);
+    const lc = c.getContext('2d');
+    lc.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    lc.clearRect(0, 0, view.w, view.h);
+    drawMat(lc, s, L);
+    for (const p of s.pieces) if (!live(p) && p.c != null) drawPiece(lc, s, p, ox + p.c * P * ts, oy + p.r * P * ts, ts, t, false, true);
+  }
+  ctx.drawImage(cache.canvas, 0, 0, view.w, view.h);
 
   // Where a dragged piece would land: the same faint square whether it fits or not.
-  if (drag?.slot) {
+  if (drag?.slot && !pieceAt(s, drag.slot[0], drag.slot[1])) {
     const [c, r] = drag.slot;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
     ctx.fillRect(ox + c * P * ts, oy + r * P * ts, P * ts, P * ts);
   }
 
-  const drawPiece = (p, x, y, lifted) => {
-    // Just turned: spin the last quarter in, around the piece's middle.
-    const turnedAt = fx.turns.get(p);
-    const k = turnedAt == null ? 1 : Math.min(1, (t - turnedAt) / 0.18);
-    if (k >= 1) fx.turns.delete(p);
-    ctx.save();
-    if (k < 1) {
+  for (const p of s.pieces) {
+    if (p === lifted || p.c == null) continue;
+    const x = ox + p.c * P * ts;
+    const y = oy + p.r * P * ts;
+    if (spinning(p)) {
+      const k = (t - fx.turns.get(p)) / TURN_S;
       const half = (P * ts) / 2;
+      ctx.save();
       ctx.translate(x + half, y + half);
       ctx.rotate((-Math.PI / 2) * (1 - k) * (1 - k));
       ctx.translate(-x - half, -y - half);
-    }
-    const path = piecePath(p, x, y, ts);
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.35)';
-    ctx.shadowBlur = lifted ? ts * 1.4 : ts * 0.35;
-    ctx.shadowOffsetY = lifted ? ts * 0.7 : ts * 0.15;
-    ctx.fillStyle = PAPER;
-    ctx.fill(path);
-    ctx.restore();
-    ctx.save();
-    ctx.clip(path);
-    drawTiles(ctx, s, p, x, y, ts, t, !lifted);
-    ctx.restore();
-    ctx.lineWidth = Math.max(1, ts * 0.07);
-    ctx.strokeStyle = 'rgba(60, 45, 20, 0.45)';
-    ctx.stroke(path);
-    if (p.pin) {
-      // A drawing pin in the top-left corner.
-      const px = x + ts * 1.1;
-      const py = y + ts * 1.1;
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.beginPath();
-      ctx.arc(px + ts * 0.12, py + ts * 0.15, ts * 0.42, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#e8384f';
-      ctx.beginPath();
-      ctx.arc(px, py, ts * 0.42, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.6)';
-      ctx.beginPath();
-      ctx.arc(px - ts * 0.13, py - ts * 0.13, ts * 0.13, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  };
-
-  for (const p of s.pieces) {
-    if (p === drag?.piece && drag.lifted) continue;
-    drawPiece(p, ox + p.c * P * ts, oy + p.r * P * ts, false);
+      drawPiece(ctx, s, p, x, y, ts, t, false);
+      ctx.restore();
+    } else drawMoving(ctx, s, p, x, y, ts, t);
   }
   // The fans' air: faint streaks rising.
   ctx.strokeStyle = 'rgba(120, 190, 235, 0.45)';
@@ -515,7 +563,7 @@ export function drawScene(ctx, view, s, fx, t, dt, drag) {
   for (const l of lamps(s)) drawLamp(ctx, L, l);
   const awake = ghostsAwake(s);
   for (const g of s.ghosts) if (!g.hidden) drawGhost(ctx, L, g, t, awake);
-  if (drag?.lifted) drawPiece(drag.piece, drag.px, drag.py, true);
+  if (lifted) drawPiece(ctx, s, lifted, drag.px, drag.py, ts, t, true);
 
   // Sparks and words.
   for (const sp of fx.sparks) {
