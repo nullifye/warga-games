@@ -1,0 +1,229 @@
+/* Syif NOC. Builds on ../shared/base.css and ../shared/puzzle-page.css (home, settings, result),
+   so it looks like the other games; this file adds the home cards and pickers (as in Congak), the
+   ticket (a console card: the address or access list in monospace), the choices, and the
+   result's extra rows. */
+
+/* ---------- home ---------- */
+.sn-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.sn-card { background: var(--surface); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sn-card-daily { background: linear-gradient(160deg, color-mix(in srgb, var(--gold-2) 30%, var(--surface)), var(--surface) 60%); }
+.sn-card-free { background: linear-gradient(160deg, color-mix(in srgb, #38bdf8 18%, var(--surface)), var(--surface) 60%); }
+.sn-card-top { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.sn-card-date { font-size: 0.8rem; color: var(--ink-2); font-weight: 600; }
+.sn-card-text { margin: 0; font-size: 0.85rem; color: var(--ink-2); flex: 1; line-height: 1.4; }
+
+.puzzle-settings { margin-bottom: 14px; }
+.sn-pick-row { padding: 12px 14px; display: grid; gap: 10px; border-bottom: 1px solid var(--track); }
+.sn-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--track); }
+.sn-pick button {
+  border: 0;
+  border-radius: 10px;
+  min-height: 40px;
+  padding: 6px 2px;
+  background: none;
+  color: var(--ink-2);
+  font-weight: 600;
+  font-size: 0.82rem;
+  transition: background 0.2s, color 0.2s;
+}
+.sn-pick-types button { font-size: 0.78rem; }
+.sn-pick button[aria-pressed='true'] { background: var(--key); color: var(--primary); box-shadow: var(--shadow); }
+.sn-stats { grid-template-columns: repeat(3, 1fr); }
+
+/* ---------- game ---------- */
+.screen-game { gap: 10px; padding-bottom: 20px; }
+
+.sn-hud { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 8px; padding: 0 4px; }
+.sn-hud div { display: flex; flex-direction: column; line-height: 1.15; }
+.sn-hud small { font-size: 0.72rem; color: var(--ink-2); }
+.sn-hud b { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sn-hud-mid { align-items: center; }
+.sn-hud-end { align-items: flex-end; }
+.sn-combo { font-weight: 800; color: var(--gold-ink); background: var(--gold); border-radius: 999px; padding: 1px 10px; font-size: 0.85rem; }
+.sn-combo[hidden] { display: none; }
+.sn-combo.pop { animation: sn-pop 0.3s ease-out; }
+@keyframes sn-pop { from { transform: scale(1.5); } }
+
+/* The speed bonus: a bar that drains while the ticket is open. */
+.sn-bonus { height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.sn-bonus i { display: block; height: 100%; width: calc(var(--left, 1) * 100%); background: #38bdf8; border-radius: inherit; transition: width 0.1s linear; }
+.sn-bonus.low i { background: var(--gold); }
+
+/* The ticket: a console card, dark whatever the theme. */
+.sn-ticket {
+  position: relative;
+  background: #0f1c2e;
+  color: #e2e8f0;
+  border-radius: var(--radius);
+  padding: 14px 14px 16px;
+  box-shadow: var(--shadow);
+  border-left: 5px solid #38bdf8;
+}
+.sn-ticket[data-type='firewall'] { border-left-color: #f97316; }
+.sn-ticket[data-type='config'] { border-left-color: #a78bfa; }
+.sn-ticket[data-type='pasang'] { border-left-color: #4ade80; }
+.sn-ticket.in { animation: sn-in 0.25s ease-out; }
+@keyframes sn-in { from { transform: translateX(14px); opacity: 0; } }
+.sn-ticket-head { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #94a3b8; margin-bottom: 8px; min-width: 0; }
+.sn-ticket-type { font-weight: 700; color: #0f1c2e; background: #38bdf8; border-radius: 6px; padding: 1px 8px; flex: none; }
+.sn-ticket[data-type='firewall'] .sn-ticket-type { background: #f97316; }
+.sn-ticket[data-type='config'] .sn-ticket-type { background: #a78bfa; }
+.sn-ticket[data-type='pasang'] .sn-ticket-type { background: #4ade80; }
+/* The symptom (config) or the job (pasang) under the code, in plain words. */
+.sn-ticket[data-type='config'] .sn-packet,
+.sn-ticket[data-type='pasang'] .sn-packet { font-family: inherit; white-space: normal; background: #13263d; line-height: 1.45; }
+.sn-ticket-from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sn-prompt { margin: 0 0 10px; font-size: 1.05rem; line-height: 1.35; font-weight: 700; color: #fff; }
+.sn-code {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #07111e;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: clamp(0.68rem, 3.3vw, 0.92rem);
+  line-height: 1.6;
+  overflow-x: auto; /* a long wildcard line scrolls rather than breaking the card */
+  white-space: pre;
+}
+.sn-ticket[data-type='subnet'] .sn-code { font-size: clamp(1.05rem, 5.4vw, 1.4rem); text-align: center; }
+.sn-line { display: block; padding: 0 4px; border-radius: 4px; }
+.sn-line.implicit { color: #64748b; font-style: italic; }
+.sn-line.hit { background: color-mix(in srgb, #facc15 28%, transparent); color: #fff; }
+.sn-packet {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #f97316 18%, #07111e);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: clamp(0.72rem, 3.4vw, 0.92rem);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.sn-packet[hidden] { display: none; }
+.sn-pop {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-weight: 800;
+  color: #4ade80;
+  animation: sn-float 0.6s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes sn-float { to { transform: translateY(-14px); opacity: 0; } }
+
+/* The choices: four as a 2 × 2 grid; DENY and PERMIT side by side, bigger. */
+.sn-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sn-choices.locked { opacity: 0.6; }
+.sn-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--key);
+  color: var(--key-ink);
+  box-shadow: 0 3px 0 var(--line);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: clamp(0.85rem, 4vw, 1.05rem);
+  font-weight: 700;
+  text-align: left;
+  transition: transform 0.06s, box-shadow 0.06s;
+}
+.sn-choice:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+.sn-key { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--track); font-size: 0.75rem; color: var(--ink-2); }
+.sn-choices.wide { grid-template-columns: 1fr; gap: 8px; }
+/* Commands as choices: little blocks of config, kept as written (they may scroll sideways). */
+.sn-choices.code .sn-value { white-space: pre; overflow-x: auto; font-size: clamp(0.7rem, 3.3vw, 0.88rem); line-height: 1.5; min-width: 0; }
+.sn-choices.code .sn-choice { align-items: flex-start; }
+.sn-choices.wide .sn-choice { min-height: 48px; }
+.sn-choices.two:not(.wide) .sn-choice { min-height: 72px; justify-content: center; font-size: 1.2rem; letter-spacing: 0.04em; }
+.sn-choice.deny { color: #c2410c; }
+.sn-choice.permit { color: #15803d; }
+.sn-choice.right { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, var(--key)); }
+.sn-choice.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 16%, var(--key)); }
+.sn-choice:disabled { opacity: 1; }
+
+/* A wiring ticket: the lab, drawn; the cables to pick from; the check and what it found. */
+.sn-ticket[data-type='pasang'] .sn-packet { white-space: pre-line; }
+.sn-code[hidden], .sn-wire[hidden] { display: none; }
+.sn-wire-board { display: block; width: 100%; height: auto; margin-top: 10px; border-radius: 10px; background: #07111e; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.sn-wire-dev { fill: #1e3a5f; stroke: #38bdf8; stroke-opacity: 0.4; }
+.sn-wire-board text { text-anchor: middle; dominant-baseline: central; pointer-events: none; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; paint-order: stroke; stroke: #07111e; stroke-width: 3px; }
+.sn-wire-name { font-size: 11px; fill: #e2e8f0; stroke: #1e3a5f; }
+.sn-wire-label { font-size: 9px; fill: #94a3b8; }
+.sn-wire-cable { fill: none; stroke-width: 4; stroke-linecap: round; }
+.sn-wire-cable.roll { stroke-dasharray: 6 4; }
+.sn-wire-port { cursor: pointer; outline: none; }
+.sn-wire-port rect { stroke: #94a3b8; }
+.sn-wire-port:focus-visible rect { stroke: #facc15; stroke-width: 2.5; }
+.sn-wire-hit { fill: transparent; }
+.sn-choices.sn-wire { grid-template-columns: 1fr; gap: 8px; }
+.sn-wire-tray { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sn-wire-cable-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--key);
+  color: var(--key-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.sn-wire-cable-btn i { display: block; width: 40px; height: 5px; border-radius: 3px; }
+.sn-wire-cable-btn[aria-pressed='true'] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, var(--key)); }
+.sn-wire-hint { margin: 0; text-align: center; font-size: 0.85rem; color: var(--ink-2); line-height: 1.4; }
+.sn-wire-hint.bad { color: var(--bad); }
+.sn-wire-rows { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.86rem; }
+.sn-wire-rows[hidden] { display: none; }
+.sn-wire-rows .ok { color: var(--ok); }
+.sn-wire-rows .bad { color: var(--bad); }
+
+/* After a wrong answer: why, then on to the next ticket. */
+.sn-result { background: var(--surface); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); display: grid; gap: 10px; }
+.sn-result[hidden] { display: none; }
+.sn-verdict { margin: 0; font-weight: 800; }
+.sn-verdict.wrong { color: var(--bad); }
+.sn-verdict.right { color: var(--ok); }
+.sn-explain { margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--ink-2); }
+
+/* ---------- result ---------- */
+.sn-res-level { margin: 0; font-size: 0.85rem; }
+.sn-res-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin: 4px 0 0; }
+.sn-res-stats div { background: var(--surface); border-radius: 14px; padding: 10px 6px; text-align: center; box-shadow: var(--shadow); }
+.sn-res-stats dt { font-size: 0.72rem; color: var(--ink-2); }
+.sn-res-stats dd { margin: 2px 0 0; font-weight: 800; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.sn-res-types { display: grid; gap: 6px; width: 100%; margin-top: 10px; }
+.sn-type-row { display: grid; grid-template-columns: 72px 1fr 48px; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; }
+.sn-type-row b { text-align: left; }
+.sn-type-bar { height: 10px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.sn-type-bar i { display: block; height: 100%; border-radius: inherit; background: var(--ok); }
+.sn-type-bar i.mid { background: var(--gold); }
+.sn-type-bar i.low { background: var(--bad); }
+.sn-type-row span { text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.sn-review { width: 100%; margin-top: 10px; text-align: left; background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); }
+.sn-review summary { padding: 10px 14px; font-weight: 700; cursor: pointer; }
+.sn-review-list { margin: 0; padding: 0 14px 12px 34px; display: grid; gap: 12px; max-height: 360px; overflow-y: auto; font-size: 0.86rem; }
+.sn-review-list p { margin: 4px 0 0; }
+.sn-review-code {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--bg-2);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.74rem;
+  overflow-x: auto;
+  white-space: pre;
+}
+.sn-review-list .was { color: var(--bad); text-decoration: line-through; }
+.sn-review-list .is { color: var(--ok); font-weight: 700; }
+.sn-review-why { color: var(--ink-2); line-height: 1.45; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sn-ticket.in, .sn-combo.pop, .sn-pop { animation: none; }
+  .sn-bonus i { transition: none; }
+}
