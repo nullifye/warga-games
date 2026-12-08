@@ -26,6 +26,7 @@ AppsWarga app (hub repo: `nullifye/arcade`). Static site on GitHub Pages, no bui
 | Sudoku (daily and four levels, puzzles made in code) | [`sudoku/`](sudoku/) | https://nullifye.github.io/warga-games/sudoku/ |
 | Karom (carrom in 3D, against the AI or a friend) | [`karom/`](karom/) | https://nullifye.github.io/warga-games/karom/ |
 | Teka Negara (name the country lit up on a 3D globe) | [`teka-negara/`](teka-negara/) | https://nullifye.github.io/warga-games/teka-negara/ |
+| Huffaz Cilik (revise Juz 'Amma by heart: written and oral tests with a 3D ustaz or ustazah) | [`huffaz-cilik/`](huffaz-cilik/) | https://nullifye.github.io/warga-games/huffaz-cilik/ |
 | Hikayat Warga (a life sim, year by year; the longest family legacy scores most) | [`simulasi-hidup/`](simulasi-hidup/) | https://nullifye.github.io/warga-games/simulasi-hidup/ |
 | Cantum (puzzle platformer: join torn map pieces, walk to the lecture hall) | [`cantum/`](cantum/) | https://nullifye.github.io/warga-games/cantum/ |
 
@@ -133,6 +134,7 @@ The hub's `supabase/arked.sql` explains each limit; keep it in step with any sco
 | Sudoku | 4,125 | 160 |
 | Karom | 2,000 | 200 |
 | Teka Negara | 300,000 | 2,500 |
+| Huffaz Cilik | 1,650 | 200 |
 | Hikayat Warga | 30,000 | 1,000 |
 | Cantum | 10,000 | 400 |
 
@@ -1074,6 +1076,129 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
 - Rules in `teka-negara/js/rules.js`, unit-tested with the countries, the map decoding and the
   globe's mapping (`teka-negara/tests/`). Synthesised sounds (`js/sound.js`).
 
+## Huffaz Cilik
+
+- Revision of Juz 'Amma (Juz 30: An-Naba' to An-Nas, 37 surahs, 564 ayat) in a mengaji class: a
+  low-poly 3D **Ustaz Anas** or **Ustazah Aisyah** (picked on the home screen) sits behind a low
+  table with a rehal and speaks in comic speech bubbles (typed out; a tap shows the whole line).
+  Three.js (`shared/vendor/`) loads lazily after the home screen shows (`js/muallim.js`); it
+  renders only while something moves, at most ~30 fps and a pixel ratio of 1.5. Without WebGL a
+  flat SVG portrait of the same teacher stands in (`js/art.js`).
+- **Ujian Bertulis**: 10 questions on one surah (its card), the surahs due for review, or the
+  whole Juz (the map's ➜). Three levels: **Mudah** (choices, a second try at half marks, ×1.5
+  time), **Sederhana**, **Mahir** (typed Arabic). Question kinds (`js/bank.js`, seeded):
+  - Sambung Ayat (M, S): the next ayah, from 4; **Dengar & Sambung** (S, Mh, online only): the
+    same after hearing the ayah from the qari.
+  - Teka Surah (all; not in a one-surah round): which surah an ayah is from; typed in Rumi above
+    Mudah, any common spelling ('an nas', 'annas', 'al-nas'), but another surah's name is wrong.
+  - Isi Tempat Kosong (all): the missing word, from 4 (M), from letter tiles (S) or typed (Mh).
+  - Susun Ayat (S, Mh): an ayah's words (up to 8) in order, right to left.
+  - Suai Padan (M, S): 4 pairs, surah ↔ its opening (M) or ayah ↔ its meaning (S).
+  - Urutan Surah and Bilangan Ayat (M), Maksud Ayat (M, S: needs the translation), Tulis Ayat
+    (Mh: a short ayah, up to 6 words, typed whole).
+- Each question's card starts with the surah it is on and the ayah shown, in Rumi and Arabic
+  (`Surah Al-Fil · Ayat 3 … سورة الفيل`). Not on Teka Surah, whose surah is the answer (`Surah ?`,
+  the ayah's number hidden too until answered), nor on questions over several surahs (Urutan
+  Surah, Suai Padan by names).
+- **Langkau**: shows the answer at once, and the question costs 2 of its 10 marks (a wrong answer
+  is 0), and 2, 4 or 6 points by the level. The round's points and the marks never go below 0,
+  so the board limits are unchanged. The result counts the skips, and the review list marks them.
+- The game has its own Arabic keyboard (28 letters and the hamza forms), always, since few
+  phones have one; Rumi and digits use it only on a touch screen. It is Arked Warga's keyboard
+  (`shared/keyboard.js`, the look in base.css), laid out as Duga Kata's: the last row starts with
+  a wide **SEMAK** in the game's colour and ends with Padam; Rumi letters show in capitals; the
+  Arabic one has a space for Tulis Ayat; numbers get a 3-by-3 pad. Typed Arabic is compared
+  without harakat, alif forms, ta marbuta and alif maqsura folded; a word one letter off (4+
+  letters) is 'close'.
+- **Time**: each question has a relaxed limit, shown as a ring: choice 20 s, order and match
+  40 s, typed 45 s, Tulis Ayat 60 s + 5 s a word, Dengar +10 s; Mudah ×1.5. The clock starts
+  once the teacher has finished speaking (the answers are open before that) and stops while a
+  dialog is open or the page is hidden.
+  Leaving the game (another app or tab) while a question is open costs that question its time
+  bonus, since the answer could have been looked up meanwhile; a toast says so on return.
+  At 5 s left the ring turns gold and the teacher says to hurry; at 0 the question scores 0, the
+  answer is shown, and the round goes on (no lives, no game over).
+- **Marks** (for the player): 10 a question with part marks (orders and pairs by the share
+  right, Tulis Ayat by words right, a 'close' word 5, a skip −2), as a percentage and a tahfiz grade:
+  **Mumtaz** 90+ (★★★), **Jayyid Jiddan** 80+ (★★), **Jayyid** 65+ (★), **Maqbul** 50+,
+  **Ulang Lagi** below.
+- **Points** (Papan Markah, written tests only): 20 (twice the marks) × part right × level
+  (Mudah 1, Sederhana 2, Mahir 3) × (1 + up to 0.3 for the time left, fully right answers only,
+  none on Mudah) × the streak (×1.5 from 3 right in a row, ×2 from 6) × the round (`roundX`):
+  ×1.25 for the whole Juz (Juz 'Amma, Cabaran Harian) and Ulang Kaji; the same surah(s) count
+  in full twice a day, then ×0.5 (kept on the phone by surah set; the whole Juz is never
+  halved). A skip is −4, −8 or −12. The answers open as soon as the question shows, while the
+  teacher is still asking; an answer before the clock starts keeps its whole time bonus. The
+  result shows the round's multiplier and how many surahs are hafal.
+- Score limits: a question earns at most 20 × 3 × 1.3 × 2 × 1.25 = 195. A round's streak builds
+  from the first answer (×1, ×1, ×1.5 three times, ×2 five times), so at most 1,609: **1,650**.
+  195 in the fastest believable second a question (`FASTEST_S`: read, tap, Seterusnya; the game
+  holds nothing back) is 195 a second: **200** (`MAX_POINTS`, `MAX_PER_SEC` in `js/rules.js`,
+  tested against `BOARD_LIMITS`).
+- **Cabaran Harian**: 10 questions from the whole Juz, the same for everyone that day (seeded by
+  the date), one try, saved after every answer. Its level goes by the day (`dailyLevel`): Mudah
+  on Saturday and Sunday, Sederhana Monday to Thursday, Mahir on Friday. No Dengar & Sambung in it, so it
+  doesn't depend on the audio loading.
+- **Ujian Lisan** (not on the board): recite a surah (long ones in parts of about 10 ayat) from
+  memory, or **Sambung Ayat** (the qari reads one ayah, the player goes on for three). The
+  browser's speech recognition (`ar-SA`, Web Speech API, `js/recite.js`) hears it; each word
+  turns green as it is matched (`js/arabic.js`: the Tanzil Simple-Clean text, letters folded,
+  a few letters' slack, a look-ahead of 3 words for split or joined words). **Bantu** shows the
+  next word (half a mark); after 6 s without progress the teacher shows how it begins. Words
+  never heard are red. It checks words and their order, not tajwid, and says so. Without speech
+  recognition, or without the microphone, **Semak Sendiri**: recite, then open the text and tap
+  the words missed. A one-time notice says the voice goes to the browser's recognition service.
+  Chromium's recognition needs Google's speech service, which only Chrome may use (Edge has its
+  own): Vivaldi, Brave and Opera have the API but fail ('network' while online, or ending at once
+  without a word, three times). The game then says so, goes on in Semak Sendiri and remembers it
+  (`speechOff` in the settings), so the setup screen says Semak Sendiri from then on, with a link
+  to try the voice check again. A blocked microphone gets a hint for the Mac's privacy settings.
+  The voice check is labelled beta: general Arabic recognition mishears recitation now and then,
+  so after it the player can open the marks in Semak Sendiri (**Mungkin betul? Semak sendiri**)
+  and put them right.
+- **Ujian Lisan inside AppsWarga**: Android's web view has no speech recognition and iOS's refuses
+  it, so inside AppsWarga (bridge version 6 or later) the game listens through the phone's own
+  recognition instead: the bridge's `dictation.start` (`language: 'ar'`, `pauseFor: 6`, as a
+  pause between ayat is often longer than 3 s), its `appswargaDictation` events (each session's
+  whole text so far, settled with `done`) and `appswargaDictationEnd` (after a pause a new
+  session starts, as in the browser). It needs AppsWarga's **Speech to text** switch on for the
+  Arked Warga mini-app (the games open inside the hub's shortcut). An older AppsWarga gets Semak
+  Sendiri, with a note to update; no Arabic on the phone is remembered on its own
+  (`bridgeSpeechOff`), apart from the browser's `speechOff`. The toasts point to the phone's
+  settings for AppsWarga, not the Mac's.
+- **Progress** (`huffaz-cilik.progress`): each surah's best written and oral marks; **Hafal**
+  (a crown on the map) at 80%+ in both. **Ulang Kaji** on the home screen suggests up to 3
+  surahs due, on a Leitner schedule (1, 2, 4, 7, 14 days; Mumtaz moves a surah up, below
+  Jayyid back to the start), and says how many are due in all. **Istiqamah**: days practised in
+  a row. The home screen's map card has a square for each surah, from bare (not started) through
+  greens (its written stars) to gold (Hafal), outlined red when due; a tap opens the surah.
+- **Peta Juz 'Amma**: the 37 surahs on a winding path from An-Nas (bottom) up to An-Naba', each
+  with its stars, a mic when the oral test is passed and a crown when hafal; all open.
+- **Data** (`js/juz30.js`, `js/terjemahan.js`): never typed by hand. `node tools/huffaz-data.mjs`
+  downloads the Uthmani and Simple-Clean texts and the Basmeih translation from Tanzil (or reads
+  them with `--from DIR`), takes surahs 78–114, drops the basmalah Tanzil puts at the start of each
+  first ayah (the page shows it above the surah) and writes the files with Tanzil's notice and the sources' SHA-256.
+  `tests/data.test.mjs` checks 564 ayat, each surah's count, and the same number of words in
+  both texts, ayah by ayah. Malay surah names and their meanings are in `js/names.js`.
+- Text: Tanzil.net (CC BY 3.0, unchanged), shown in Amiri Quran, which comes with the game
+  (`fonts/`, its Arabic letters only, SIL Open Font License in `fonts/OFL.txt`), so the ayat look
+  right offline and where Google Fonts is blocked. Audio: Mishary Rashid Alafasy, ayah by ayah
+  from everyayah.com, played on a tap; the buttons hide when offline. The next question's ayah is
+  fetched while the current one is open. A browser refusing to play before a tap (autoplay) is
+  not a failure: the Dengar button pulses instead; three files that fail to load turn the qari
+  off for the session. Translation: Abdullah Muhammad Basmeih, as published by Tanzil
+  (tanzil.net/trans allows it for non-commercial use only, any other use needing the translator's
+  or publisher's permission; Arked Warga is non-commercial and open source, so it may be used);
+  if it is missing the Maksud questions are left out.
+- Adab: the text is never animated (no bursting, dropping or breaking); celebrations stay off the
+  ayah card; the basmalah heads every surah; sounds stop while the qari recites.
+- Rules in `huffaz-cilik/js/rules.js`, questions in `js/bank.js`, matching in `js/arabic.js`, the
+  teacher's lines in `js/lines.js`, all unit-tested (`huffaz-cilik/tests/`). Synthesised sounds
+  (`js/sound.js`). `js/main.js` drives the screens and the written round, `js/oral.js` the oral
+  test; `js/store.js` is what the phone keeps, `js/ui.js` the small DOM helpers. The stylesheet is
+  split in the same way (`css/huffaz.css`, `round.css`, `oral.css`, `result.css`, `motion.css`,
+  loaded in that order). `?debug` exposes `window.__hc` for browser tests, on localhost only (as
+  in Sudoku), and a round played with it is never sent to the board.
 ## Hikayat Warga
 
 (Its folder, game id and save keep the first name, `simulasi-hidup`.)
@@ -1167,16 +1292,29 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   the letter coming back either way; PTPTN (RM5,000 debt and RM1,500 a year) or a scholarship
   (7A or more). A private university (real ones: Taylor's, Sunway, UTAR, MMU, …) is open to
   all with 3 credits and takes a mark 15 points lower (RM9,000 PTPTN a year, or paid by a T20
-  family). A Bumiputera with weak results (2 A's and B's at most) but 5 credits has a 60%
-  chance of UiTM's Pra-Diploma as well: a foundation year, then a three-year diploma (fail it
-  with weak smarts and it ends there). Everyone can go straight to work. Jobs from
-  18, some needing a degree, each with an interview against smarts; salaries rise 4% a year,
-  KWSP takes 24% and is paid out at 60, PTPTN is repaid from the salary. Cars lose 8% a year, houses gain 3%, ASB pays
+  family). A degree, public or private (`DEGREE`, `degreeBasics`), needs Bahasa Melayu among the
+  3 credits and a pass (E or better) in Sejarah. A diploma (`diploma` in COURSES; `DIPLOMA`, `diplomaBasics`) needs 3 credits with
+  Bahasa Melayu and Matematik among them, and a pass (E or better) in Sejarah; through UPU it is
+  for the top scorers only (5 A's and B's or more, `diplomaTop`), a private one takes the basics.
+  A Bumiputera who meets the basics with lower grades (2 A's and B's at most: 3C, 4D and the
+  like) has a 60% chance of UiTM's Pra-Diploma as well: a foundation year, then a three-year
+  diploma (fail it with weak smarts and it ends there). The offer letter says what is missing. Everyone can go straight to work. Jobs from
+  18, some needing a degree, each with an interview against smarts; salaries rise 2.5% a year
+  (`RAISE`; gig and part-time pay never rises), KWSP takes 24% and is paid out at 60, PTPTN is
+  repaid from the salary after the studies. A student working part-time keeps the allowance.
+  Studying (Belajar) adds less the more one knows (a tenth of what is left to 100, half to all of
+  it), and a strong Sains Tulen student who qualifies is offered medicine 70% of the time
+  (`OWN_STREAM`). Cars lose 8% a year, houses gain 3%, ASB pays
   5%.
 - Money: a baby has none; at 18 the parents give a start by class (B40 RM200, M40 RM2,500, T20
   RM15,000). Until then the family pays for activities and a child's money never drops below
-  RM0. Without a job, living at home is free until 25 (with a parent alive); after that RM5,000
-  a year (RM8,000 retired), plus RM4,800 for each child under 18.
+  RM0. A child's paid activities come out of a yearly family budget by class (`KIDS_BUDGET`:
+  B40 RM2,500, M40 RM6,000, T20 RM15,000). Living costs (`LIVING`, `livingCost`, rising with
+  prices): RM12,000 a year in a full-time job, or half the take-home pay if more (a bigger pay
+  brings a bigger life); without one (a student or part-time too), living at home is free until
+  25 with a parent alive, else RM5,000 (RM8,000 retired); plus RM4,800 for each child under 18.
+  A first life is often born to older brothers and sisters (0 to 3, named for the father, seeded
+  from the names so the life's own rolls stay the same).
 - Pets: 40% of new lives start with a cat or dog at home, and the stray kitten and puppy events
   can add one; they are rare (`weight` 0.1: in the running one year in ten) and only come to a
   home without a pet, about once a life. A dog never comes to a Melayu home: a cat for Melayu, a cat or a dog for the rest
@@ -1241,10 +1379,19 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
     civil servant, a gig worker or the owner), the cost of living (tariffs, the wider SST,
     buy-now-pay-later), a relative's voice cloned by AI.
   - **Middle years:** chest pain on the stairs (the emergency unit finds heart disease half the
-    time; waiting can kill), the KWSP Akaun Fleksibel, land left undivided once both parents
-    are gone.
+    time; waiting can kill), the KWSP Akaun Fleksibel (only with RM20,000 or more saved; the
+    withdrawal comes out of KWSP), land left undivided once both parents are gone, invitations
+    to friends' weddings, working from home, the school reunion.
+  - **Early years (5 to 6):** sports day at the tadika, the first milk tooth out.
   - **Old age:** a stroke and its golden hour, a festival without the children (Raya, Chinese
-    New Year, Deepavali or Gawai, by the life's people), a partner who needs care.
+    New Year, Deepavali or Gawai, by the life's people), a partner who needs care, an exercise
+    class for the elderly, a first smartphone (and a scam link), umrah or a dream trip, a
+    retiree asked to teach.
+
+  A step of a future that is turned down or missed ("not yet") comes again at most
+  `FATE_TRIES` (3) times, then the chance has passed; the last 25 events are kept (`s.seen`) so
+  none comes back soon after. Words about work, a salary or a campus only reach a life that has
+  them.
 
   The `loseJob` helper ends a job from an event.
 - Sudden death (`SUDDEN_DEATHS`, `suddenDeath`): from birth, a small chance a year (0.2% for a
@@ -1264,6 +1411,11 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
 - The dead are named by their ethnicity (`honorific`): Allahyarham or Allahyarhamah, with
   Al-Fatihah, for a Melayu; Mendiang, with "Semoga bersemadi dengan aman", for everyone else
   (a person is named by their own ethnicity, kept with them). The memorial heads the name with it.
+- Names come from 30 to 40 given names per group and gender (`ETHNICITIES`). A child's given
+  name (`pickGiven`) is never one already in the family: not the father's, not the grandfather's
+  (from bin/a/l), not a parent's, brother's, sister's or cousin's, so no "Nik Faris bin Nik
+  Faris". A Malay father titled Wan or Nik (`HEREDITARY_TITLES`) passes the title to his sons
+  and daughters, and an untitled father's children never get one.
 - The memorial's "Dikenang sebagai" is one short phrase from how the life was lived, not a
   fixed line (`legacyWord`):
   - **A future reached** (takdir) says it all: "Wira sukan yang membawa pulang pingat".
@@ -1335,7 +1487,7 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   (`ivfCost`) go up 10% every 5 years from
   18 (from the age an heir is taken up, as the pay starts afresh too; an old save from where it
   is), to RM10. The diary says so that year, and the Aktiviti tab shows how far ("harga naik 21%").
-  A salary keeps up through its yearly raise (4%).
+  A salary keeps up through its yearly raise (2.5%), and living costs rise with prices.
 - Activities (`ACTIVITIES` in `js/aktiviti.js`, once a year each, paid by the family under 18) are
   grouped on the Aktiviti tab by what they are (`ACTIVITY_GROUPS`: Sukan dan riadah, Makan dan
   minum, Diri dan penampilan, Hiburan dan percutian, Wang dan gaya hidup, Ilmu dan masyarakat), so
@@ -1350,8 +1502,8 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   bank, a skills course (30% a 3% raise), a traditional massage, and holidays; temptations, fun
   now and a price later: the mamak until 3 a.m., a boba or iced coffee every day (sugar +15), an
   all-you-can-eat buffet (8% food poisoning), gaming until dawn, shopping on impulse (debt), viral
-  slimming pills and whitening cream (25% poisoned by mercury or sibutramine), vaping (35% becomes
-  a smoker), online gambling (35% a win, else a loss and sometimes chasing it; 6% a police fine of
+  slimming pills and whitening cream (25% poisoned by mercury or sibutramine), vaping (15% becomes
+  a smoker; a quit programme, open only to a smoker, works 35% of years), online gambling (35% a win, else a loss and sometimes chasing it; 6% a police fine of
   RM5,000; a loss on average), 4D at a licensed outlet (from 21, not for a Melayu), and illegal
   racing (a motorcycle needed, to 40: 2% death, 12% a crash, 10% Ops Samseng Jalanan).
 - Takdir (`js/takdir.js`): what a life does builds tendencies (`TRACKS`, `s.path`, 0 to 100),
@@ -1422,7 +1574,9 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   factor in `PELUANG`.
 - Most things can be done once a year (`s.done`): study, a club, working hard, each job
   application, each activity, time with each person, looking for a partner, planning a child.
-- Death from poor health or old age (from 70, more likely each year; at the latest 110). The
+- Death from poor health or old age (from 70: 1.5% a year, growing 9% a year, about 8% at 90
+  and 20% at 100, `OLD_AGE`, before habits; at the latest 110). The body declines from 50, and
+  only gently more from 65. A child's sudden death is rarer (`SUDDEN_CHANCE`). The
   estate (net worth less 10%, or 2% with a wasiat and hibah made from 55) is shared by the children, and the player may carry on as one of
   them (`continueAs`), the next generation: siblings, both parents (the other parent is the
   husband or wife now, or else the last one, late or divorced) and the share come along. A married heir also brings their spouse and their children.
@@ -1440,10 +1594,11 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   Harian.
 - A life is a round. When it ends, its points (`lifeScore`, `SCORE` in `life.js`) are shown on
   the memorial, part by part, and sent once to the Papan Markah with the player's profile:
-  Umur (10 a year, to 1,200), Pendidikan (20 an SPM A, 300 a degree, 100 a Dean's award, to
+  Umur (12 a year, to 1,200 at 100), Pendidikan (20 an SPM A, 300 a degree, 100 a Dean's award, to
   900), Kerjaya (the best post's monthly pay / 6, to 2,000), Harta (RM4,000 of the estate a
-  point, to 3,000), Keluarga (200 married, 150 a child up to six), Nama baik (karma × 10) and
-  Kebahagiaan (happiness × 5) and Takdir (100 a step of the highest future reached, to 300);
+  point, to 3,000), Keluarga (200 married, 150 a child up to six), Nama baik (karma over 50, 20 a point, to 1,000;
+  karma drifts back towards 50 a little each year, so a good name needs keeping) and
+  Kebahagiaan (happiness over 40, to 500) and Takdir (100 a step of the highest future reached, to 300);
   bankruptcy (−500), a police record (−300), an Ah Long debt (−300) and each step of a dark
   future (−200) cost points, never below 0. Each generation that carries the family on multiplies its
   own life's points: × 1.25 for Generasi 2, × 1.5 for 3, up to × 3 from 9 (`SCORE_MAX`,
@@ -1452,8 +1607,14 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   (2,800 to 5,800); a family that reaches Generasi 6 about 44,000 in all.
 - The round's seconds are the time spent playing that life (taps on the game screen; a gap over
   a minute, or a hidden page, is left out). No profile yet: the memorial offers to set one and
-  sends then; a failed send has Cuba semula. A save from before scores: an ended life scores
-  nothing; a living one counts two seconds a year already played.
+  sends then; a failed send has Cuba semula. A round not yet sent waits on the phone
+  (`hidup.unsent`, up to 20, oldest first, one every 11 s) until the hub has it. Each round has
+  its own id (`p_round_id`), so one sent twice is recorded once, and the family's id
+  (`p_chain_id`, `lineId`), so the hub checks its points against the whole family's play time:
+  an heir who dies at the first tap still counts. A hub without that check refuses such a round;
+  it then goes once more capped at its seconds × 1,000, and the memorial says so. A save from
+  before scores: an ended life scores nothing; a living one counts two seconds a year already
+  played.
 - The people and events are made up; universities are real, other places generic (no brands).
 - Rules in `simulasi-hidup/js/life.js` (pure, with the randomness passed in), unit-tested with a
   seeded generator, including 60 whole lives (`simulasi-hidup/tests/`).
