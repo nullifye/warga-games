@@ -30,6 +30,7 @@ AppsWarga app (hub repo: `nullifye/arcade`). Static site on GitHub Pages, no bui
 | Hikayat Warga (a life sim, year by year; the longest family legacy scores most) | [`simulasi-hidup/`](simulasi-hidup/) | https://nullifye.github.io/warga-games/simulasi-hidup/ |
 | Syif NOC (a network engineer's shift: subnet, firewall, IOS config and cabling tickets) | [`syif-noc/`](syif-noc/) | https://nullifye.github.io/warga-games/syif-noc/ |
 | Guru Vokal (fly a bird with your voice: 15 levels, 5 stages) | [`guru-vokal/`](guru-vokal/) | https://nullifye.github.io/warga-games/guru-vokal/ |
+| Cantum (puzzle platformer: join torn map pieces, walk to the lecture hall) | [`cantum/`](cantum/) | https://nullifye.github.io/warga-games/cantum/ |
 
 The site root redirects to the hub. Each game shows its version at the bottom of its home
 screen (tap it for a fresh reload); bump it when the game changes.
@@ -139,6 +140,7 @@ The hub's `supabase/arked.sql` explains each limit; keep it in step with any sco
 | Hikayat Warga | 30,000 | 1,000 |
 | Syif NOC | 2,160 | 150 |
 | Guru Vokal | 1,600 | 30 |
+| Cantum | 20,000 | 500 |
 
 ## Teka Kata
 
@@ -1085,7 +1087,19 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   table with a rehal and speaks in comic speech bubbles (typed out; a tap shows the whole line).
   Three.js (`shared/vendor/`) loads lazily after the home screen shows (`js/muallim.js`); it
   renders only while something moves, at most ~30 fps and a pixel ratio of 1.5. Without WebGL a
-  flat SVG portrait of the same teacher stands in (`js/art.js`).
+  flat SVG portrait of the same teacher stands in (`js/art.js`). The ustazah wears a dark blue
+  tudung labuh that rests on her shoulders and falls to her chest (longer in front, higher at the
+  sides where her arms come out), over a slate-blue baju kurung: calm colours for the class.
+- **Sound**: besides the effects, the teacher murmurs while their words are typed out (a soft
+  syllable on each vowel, at most one every 75 ms, pitched for the ustaz or the ustazah), and
+  **Suasana** plays the class's surroundings very softly: a breeze (low noise, rising and falling)
+  and a bird outside now and then. Never music. Both are synthesised (`js/sound.js`), follow the
+  **Bunyi** switch, and each has its own switch under it: **Suara Guru** (on to begin with) and
+  **Suasana** (off to begin with: a sound in the background is for the player, or the class's
+  teacher, to turn on, not for an update to). They start on the first touch (browsers
+  require one) and keep away while the qari recites; Suasana also stops on the oral test's screen
+  (the microphone would hear it) and while the page is out of sight, and the murmur never plays
+  while the microphone listens.
 - **Ujian Bertulis**: 10 questions on one surah (its card), the surahs due for review, or the
   whole Juz (the map's ➜). Three levels: **Mudah** (choices, a second try at half marks, ×1.5
   time), **Sederhana**, **Mahir** (typed Arabic). Question kinds (`js/bank.js`, seeded):
@@ -1109,7 +1123,17 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   phones have one; Rumi and digits use it only on a touch screen. It is Arked Warga's keyboard
   (`shared/keyboard.js`, the look in base.css), laid out as Duga Kata's: the last row starts with
   a wide **SEMAK** in the game's colour and ends with Padam; Rumi letters show in capitals; the
-  Arabic one has a space for Tulis Ayat; numbers get a 3-by-3 pad. Typed Arabic is compared
+  Arabic one has a space for Tulis Ayat; numbers get a 3-by-3 pad. Rumi has the hyphen and the
+  apostrophe of surah names, and writes a name with its own capitals (`autoCap` in `rules.js`:
+  after the start, a hyphen or a space, and an apostrophe that opens a part), so typing
+  `al-lail` shows **Al-Lail** and `an-nazi'at` **An-Nazi'at**; AppsWarga's web view brings no
+  phone keyboard for them.
+- The options answer as the finger lifts without having moved (the kit's `initTouchButtons`, no
+  `data-press` on them): a finger that lands on an option to scroll a long question never answers
+  it, nor does one that lands to stop the list while it still glides from a flick (within
+  `SCROLL_SETTLE_MS`, 150 ms, of the list's last scroll, as the browser's own taps do; buttons
+  outside the list, such as Seterusnya, still answer at once). On short screens (720px tall or less: an iPhone X in Safari shows about 635px) the class
+  becomes smaller and the card and options closer, so the options show without scrolling. Typed Arabic is compared
   without harakat, alif forms, ta marbuta and alif maqsura folded; a word one letter off (4+
   letters) is 'close'.
 - **Time**: each question has a relaxed limit, shown as a ring: choice 20 s, order and match
@@ -1117,11 +1141,33 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   once the teacher has finished speaking (the answers are open before that) and stops while a
   dialog is open or the page is hidden.
   Leaving the game (another app or tab) while a question is open costs that question its time
-  bonus, since the answer could have been looked up meanwhile; a toast says so on return.
+  bonus, since the answer could have been looked up meanwhile.
+- **Jeda** (⏸, top left, also the phone's Back and Esc): the clock stops and the question hides
+  under a heavy blur. **Sambung** goes on; **Keluar, sambung kemudian** keeps the round on the
+  phone (`huffaz-cilik.paused`, today's Cabaran Harian apart in `huffaz-cilik.pausedDaily`) and
+  the home screen offers it back (a card, or Cabaran Harian's **Sambung**), even after the app is
+  closed; **Tamatkan** ends it as leaving used to (recorded if it has points). The round is also
+  kept after every answer and whenever the page goes out of sight, and coming back mid-round
+  opens Jeda (AppsWarga putting the game away opens it at once, as it may not hide the page). It
+  goes on from the question it was on, with the time that question had left (at least
+  `RESUME_MIN_S`, 5 s) and Mudah's spent first try; that question has no time bonus (it was seen
+  before the pause). Paused time isn't counted in the round's seconds. One written round waits at
+  a time: starting another asks first (**Mula ujian baharu?**), then ends it. Cabaran Harian's
+  Jeda has no **Keluar, sambung kemudian** (it is the same for everyone and on the board: no
+  leaving to look an answer up), though one cut off by a closed app still waits; it goes on only
+  on its own day, and one still paused after it is recorded as it stood the next time the game
+  opens (the board takes yesterday's). A kept round whose points don't add up to its answers'
+  (edited on the phone) isn't taken back. The pure parts (`playedMs`, `snapshot`, `validSaved`,
+  `roundFrom`) are in `js/pause.js`, tested in `tests/pause.test.mjs`.
   At 5 s left the ring turns gold and the teacher says to hurry; at 0 the question scores 0, the
   answer is shown, and the round goes on (no lives, no game over).
 - **Marks** (for the player): 10 a question with part marks (orders and pairs by the share
-  right, Tulis Ayat by words right, a 'close' word 5, a skip −2), as a percentage and a tahfiz grade:
+  right, Tulis Ayat by words right, a 'close' word 5, a skip −2). Questions on meaning (tafsir:
+  Maksud Ayat, and Suai Padan of ayat with their meanings) are worth 15 (`MEANING_WEIGHT` 1.5,
+  a skip −3), since they ask for the ayah to be understood, which is hard without some Arabic;
+  their card says so. A question left unanswered (the round ended early) counts 0 of its marks,
+  so 6 right of 10 is 60%, not 100%; it isn't listed among the ones to revise. All of it as a
+  percentage and a tahfiz grade:
   **Mumtaz** 90+ (★★★), **Jayyid Jiddan** 80+ (★★), **Jayyid** 65+ (★), **Maqbul** 50+,
   **Ulang Lagi** below.
 - **Points** (Papan Markah, written tests only): 20 (twice the marks) × part right × level
@@ -1129,16 +1175,20 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   none on Mudah) × the streak (×1.5 from 3 right in a row, ×2 from 6) × the round (`roundX`):
   ×1.25 for the whole Juz (Juz 'Amma, Cabaran Harian) and Ulang Kaji; the same surah(s) count
   in full twice a day, then ×0.5 (kept on the phone by surah set; the whole Juz is never
-  halved). A skip is −4, −8 or −12. The answers open as soon as the question shows, while the
+  halved). A question on meaning earns ×1.5 (asked on Mudah and Sederhana only, so at most
+  Sederhana's ×2 × 1.5 = Mahir's ×3: the limits below hold). A skip is −4, −8 or −12 (×1.5 on
+  meaning). The answers open as soon as the question shows, while the
   teacher is still asking; an answer before the clock starts keeps its whole time bonus. The
-  result shows the round's multiplier and how many surahs are hafal.
+  result shows the round's multiplier in words ("Mata bonus 25% dari seluruh Juz 'Amma", "Mata
+  50% sahaja: kali ke-3 hari ini…") and how many surahs are hafal.
 - Score limits: a question earns at most 20 × 3 × 1.3 × 2 × 1.25 = 195. A round's streak builds
   from the first answer (×1, ×1, ×1.5 three times, ×2 five times), so at most 1,609: **1,650**.
   195 in the fastest believable second a question (`FASTEST_S`: read, tap, Seterusnya; the game
   holds nothing back) is 195 a second: **200** (`MAX_POINTS`, `MAX_PER_SEC` in `js/rules.js`,
   tested against `BOARD_LIMITS`).
 - **Cabaran Harian**: 10 questions from the whole Juz, the same for everyone that day (seeded by
-  the date), one try, saved after every answer. Its level goes by the day (`dailyLevel`): Mudah
+  the date), one try, saved after every answer; closed mid-way, it waits paused (Jeda) to go on
+  the same day. Its level goes by the day (`dailyLevel`): Mudah
   on Saturday and Sunday, Sederhana Monday to Thursday, Mahir on Friday. No Dengar & Sambung in it, so it
   doesn't depend on the audio loading.
 - **Ujian Lisan** (not on the board): recite a surah (long ones in parts of about 10 ayat) from
@@ -1175,7 +1225,8 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   a row. The home screen's map card has a square for each surah, from bare (not started) through
   greens (its written stars) to gold (Hafal), outlined red when due; a tap opens the surah.
 - **Peta Juz 'Amma**: the 37 surahs on a winding path from An-Nas (bottom) up to An-Naba', each
-  with its stars, a mic when the oral test is passed and a crown when hafal; all open.
+  with its stars, a mic when the oral test is passed and a crown when hafal; all open. Only the
+  list scrolls, so the bar (‹ back, ➜ the whole Juz) stays at the top while it opens at An-Nas.
 - **Data** (`js/juz30.js`, `js/terjemahan.js`): never typed by hand. `node tools/huffaz-data.mjs`
   downloads the Uthmani and Simple-Clean texts and the Basmeih translation from Tanzil (or reads
   them with `--from DIR`), takes surahs 78–114, drops the basmalah Tanzil puts at the start of each
@@ -1773,3 +1824,79 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   microphone doesn't mistake them for the player; the short sparkle for a note pauses listening
   for 0.18 s. Earphones help. `?debug` exposes `window.__gv` and never records a round;
   `?debug=auto` lets a made-up singer play.
+
+## Cantum
+
+- A puzzle platformer. Each level is a campus map torn into square pieces on a cutting mat, on a
+  grid of slots. Drag a piece to another slot: a **tab** must meet a **socket** in the same place
+  along the edge (or an empty slot), never a flat edge or another tab. Where a tab meets a socket
+  the openings on that edge become a way through; elsewhere they are wall. Tap a piece to turn
+  it a quarter turn clockwise (one move; the start and door rooms never turn). Nothing on screen
+  says why a piece won't go somewhere: working that out is the puzzle.
+- The student walks, jumps (two tiles up, three across) and falls through the joined pieces in
+  real time, to the Dewan Kuliah door, which may need the **kad matrik** first. One-way planks
+  are stood on from above (↓ drops through); spikes send the student back to the start, and so
+  does a knock from a swinging lamp or a touch from the **hantu**, a ghost that dozes for two
+  seconds after each start and then floats after the student through the map's open space only:
+  around its room, and into the next room only where the pieces are joined (a closed opening or
+  gate stops it). Shut off from the student, it presses against the nearest wall. It belongs to
+  its piece, so moving or turning that piece carries it along. Sent back to the start while a
+  piece is being dragged, the piece goes back down first, so S and the ghosts are always on
+  the mat. Fans blow the
+  student up their column of air; a switch opens the level's gates. The piece the student is in
+  (or right next to) can't be moved, and neither can a pinned one.
+- Every level is **made up afresh** each time it opens, and again on Ulang (`cantum/js/generate.js`):
+  a random board (3×3 at the start of a run, up to 5×5 by level 9), a random route of rooms from
+  the student's start to the Dewan Kuliah door built from the rooms in `cantum/js/levels.js` and
+  their mirror images (each room's exit openings meeting the next room's entry exactly), random
+  tabs, sockets and flats on every edge, hazards on the route (lamps, spikes, fans, a gate whose
+  switch is put somewhere reachable before it), maybe the kad matrik on the way, maybe the hantu,
+  and decoy rooms to about 80% of the board. Routes, hazards, the card and the hantu all get
+  longer and more likely through a run. The finished route is checked with the student's reach
+  (`cantum/js/reach.js`, a cautious tile model of the jumps) before it's used.
+- Then `shuffleLevel` (puzzle.js) scrambles it with 60 random legal moves and quarter turns,
+  never touching the pieces around S. Each of those moves can be undone by the player standing at
+  S, so every shuffle has a solution. A scramble that leaves the way already open (up to half of
+  them on the small boards) is thrown away and another made (`playLevel`, `solvedAsIs` in
+  generate.js): there would be no puzzle, and a free door to farm. `levels.test.mjs` generates levels across a run by seed and
+  checks each is well formed and walkable (by `cantum/tests/solver.mjs`), undoes shuffles move by
+  move, and replays the real physics to the door in one level of each stage.
+- Music, composed in code (`cantum/js/sound.js`, no audio files, nothing borrowed or licensed):
+  an original, hopeful ballad at 76 bpm in D major, picked guitar-like chords on a plain
+  four-chord loop with a soft piano melody made up as it plays. It builds a layer at a time (bass,
+  melody, a warm swell) and falls back to just the picking, round and round. It starts at the
+  first tap, fades out when the tab is hidden, and has its own Muzik switch beside Bunyi.
+- **Petunjuk** (beside Ulang): the next thing to do, shown on the mat: the piece to move glows,
+  its slot is dashed in gold with an arrow (or a curved arrow for a turn), and a bouncing arrow
+  shows where to walk first if the student is locking that piece, or the switch or card to get
+  first. It lasts until a piece moves; tapping again while it shows just repeats its words.
+  Each hint that shows a piece to move costs the level's points × 0.85 (as in Sudoku), and its
+  first words say so; one with the way already open (just walk, maybe by the card or switch)
+  is free. While a hint is being worked out the level holds still, clock and all, and the mat
+  can't be touched, so a slow phone costs no time. A layout the player has made with no way
+  left at all (a piece turned or moved where it can't come back from) gets no hint and no
+  charge, only "tekan Ulang". Ulang deals a level clean of hints and of Tunjuk jalan (they
+  told nothing about it); its time and moves still carry on.
+- **Tunjuk jalan (0 mata)** (on the Rehat card): the level done for the player, pieces sliding
+  and turning, the student walking and jumping with the real physics. The level then earns
+  nothing and counts as skipped, as Langkau; a dead-end layout is dealt afresh first, as Ulang.
+- Both come from `cantum/js/plan.js`. `planMoves` is a weighted best-first search over layouts,
+  steered towards the layout before the shuffle (`goal`, kept by `shuffleLevel`) and stopping at
+  the first where the student's reach (reach.js) gets to the door; it runs in a module worker
+  (`plan-worker.js`, on the page where there is none), a few ms on most levels and about 1.5 s
+  at worst on a laptop. Walking follows reach.js's `route`, a hop at a time, each hop a short
+  search over the real `step()` from the game's own state (lamps, ghost and all), so playing
+  its inputs back does just what the search saw; it never stops under a swinging lamp.
+  `cantum/tests/plan.test.mjs` plays dealt levels of every stage to the door this way.
+- Score per level: 400 for reaching the door, up to 300 for speed (−4 a second) and up to 300
+  for few moves (−15 a move; levels are random, so there is no fixed par), × the level's worth
+  (`levelX`: ×1 at level 1, a quarter more each level, ×3 at level 9; shown on the level's
+  card), × 0.85 for each hint, so a whole run earns at most 18,000 and replaying level 1 isn't the way up the board.
+  Ulang deals a whole new level (time and moves carry on); Langkau skips a level for 0 points.
+  Leaving a run with points records it, its time rounded up.
+- Score limits: 18,000 a run: **20,000**. The fastest each level can be walked (a search over
+  the real physics, the way already open) is about 2.3 s at levels 1–2, 3.8 s at 3, 5.1–5.4 s at
+  4–5, 6–7 s at 6–8 and 8.7 s at 9; levels need at least one move now, so a run's best is about 440 a second
+  (levels 1 and 2 in under 5 s): **500**.
+- Rules in `cantum/js/puzzle.js`, drawing in `scene.js`. `?tahap=N` on localhost starts at
+  level N (not recorded).

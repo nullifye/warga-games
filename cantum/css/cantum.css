@@ -1,0 +1,631 @@
+/* Cantum. Builds on ../shared/base.css (tokens, buttons, header, dialogs, leaderboard). */
+
+/* ---------- back to Arked (shared/arked-link.js) ---------- */
+#btn-close-app,
+#btn-hub {
+  display: none;
+}
+
+html.in-appswarga #btn-close-app,
+html.from-arked #btn-hub {
+  display: grid;
+}
+
+/* Opened from Arked Warga: people leave AppsWarga from the hub, so no ✕ here. */
+html.from-arked #btn-close-app {
+  display: none;
+}
+
+html.from-arked .profile-chip {
+  margin-right: auto;
+}
+
+/* ---------- home ---------- */
+.screen-home > .btn {
+  margin-top: 12px;
+}
+
+.ct-brand {
+  text-align: center;
+  margin: 22px 0 18px;
+  animation: rise 0.4s both ease-out;
+}
+
+.ct-brand img {
+  display: block;
+  margin: 0 auto 10px;
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+
+.ct-brand h1 {
+  font-size: clamp(2rem, 9vw, 2.6rem);
+  line-height: 1.05;
+  margin: 0;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.ct-brand p {
+  color: var(--ink-2);
+  margin: 8px auto 0;
+  max-width: 32ch;
+}
+
+.ct-facts {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.ct-facts li {
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  border-radius: 14px;
+  padding: 10px 6px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+}
+
+.ct-facts b {
+  font-weight: 800;
+  font-size: 1.35rem;
+}
+
+.ct-facts span {
+  font-size: 0.72rem;
+  color: var(--ink-2);
+}
+
+/* Bunyi, under Main. */
+.ct-settings {
+  margin-top: 12px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.switch-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+  min-height: 60px;
+}
+
+.switch-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.switch-text small {
+  color: var(--ink-2);
+  font-size: 0.78rem;
+}
+
+.switch {
+  flex: none;
+  position: relative;
+  width: 50px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--key-off);
+  transition: background 0.2s;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+  transition: transform 0.2s;
+}
+
+.switch-row + .switch-row {
+  border-top: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+.switch-row[aria-checked='true'] .switch {
+  background: var(--primary);
+}
+
+.switch-row[aria-checked='true'] .switch::after {
+  transform: translateX(20px);
+}
+
+.screen-home .app-version {
+  margin-top: auto;
+  padding-top: 20px;
+}
+
+/* ---------- game ---------- */
+/* The desk fills the whole screen, edge to edge; the bar, the status chips and the buttons float
+   over it. scene.js fits the mat between them (view.top / view.bottom). */
+body[data-screen='game'] {
+  background: #d9b98a;
+}
+
+.screen-game {
+  position: relative;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  padding-left: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.screen-game > .bar,
+.ct-status,
+.ct-pads {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+
+/* On the sky, the title and the counts sit on chips, so they read in light and dark themes. */
+.screen-game .bar-mid {
+  justify-self: center;
+  max-width: 100%;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: var(--shadow);
+}
+
+/* A first-timer's hint (main.js showHint): a gold chip under the counts, for a few seconds. */
+.ct-hint {
+  position: relative;
+  z-index: 2;
+  margin: 10px auto 0;
+  padding-inline: 16px;
+  max-width: 520px;
+  text-align: center;
+  pointer-events: none;
+  animation: rise 0.3s ease both;
+}
+
+.ct-hint span {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--gold-ink);
+  background: linear-gradient(180deg, var(--gold-2), var(--gold));
+  box-shadow: var(--shadow);
+}
+
+/* Langkah on the left, the clock on the right, Ulang and Petunjuk in the middle under the
+   title: equal side columns keep the middle centred whatever the sides' widths, but a side
+   never gets narrower than its chip (no chip wraps onto two lines). */
+.ct-status {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+.ct-moves {
+  justify-self: start;
+}
+
+.ct-status > .ct-clock {
+  justify-self: end;
+}
+
+.ct-tools {
+  display: flex;
+  gap: 8px;
+}
+
+.ct-status > span,
+.ct-reset {
+  white-space: nowrap;
+}
+
+.ct-status > span {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: var(--shadow);
+}
+
+/* The Rehat card: its title, then the buttons. */
+.ct-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ct-clock svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ct-status b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ct-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  /* The desk under the cutting mat. */
+  background:
+    repeating-linear-gradient(90deg, rgba(120, 70, 20, 0.06) 0 2px, transparent 2px 46px),
+    linear-gradient(180deg, #e2c497, #cfa872);
+  touch-action: none;
+}
+
+.ct-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ct-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(10, 20, 40, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.ct-card {
+  width: min(100%, 340px);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 22px;
+  padding: 18px 16px 16px;
+  text-align: center;
+  box-shadow: var(--shadow);
+  animation: rise 0.3s ease both;
+}
+
+.ct-card h2 {
+  margin: 0 0 14px; /* room before the button (or the level's worth) under it */
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+
+.ct-card p {
+  margin: 6px 0 14px;
+  color: var(--ink-2);
+}
+
+.ct-card p.ct-level {
+  margin: 0 0 2px;
+  font-weight: 700;
+  color: var(--primary);
+  font-size: 0.85rem;
+}
+
+.ct-card .btn {
+  min-width: 160px;
+}
+
+.ct-card-actions {
+  display: grid;
+  gap: 8px;
+}
+
+/* The controls: move on the left thumb, jump on the right. Pieces are dragged on the mat. */
+.ct-pads {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  /* Well clear of the screen's bottom edge (and the phone's gesture bar), and in from the sides,
+     so the thumbs rest on the buttons comfortably. */
+  padding-bottom: max(32px, calc(env(safe-area-inset-bottom) + 20px));
+  padding-inline: 14px;
+  touch-action: none;
+}
+
+.ct-move {
+  display: flex;
+  gap: 8px;
+}
+
+.ct-pad {
+  width: clamp(58px, 17vw, 96px);
+  height: clamp(68px, 10dvh, 92px);
+  border: 0;
+  border-radius: 18px;
+  background: var(--key);
+  color: var(--key-ink);
+  box-shadow: 0 5px 0 var(--line);
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  transition: transform 0.05s, box-shadow 0.05s;
+}
+
+.ct-pad svg {
+  width: 30px;
+  height: 30px;
+}
+
+.ct-pad.on {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--line);
+}
+
+.ct-down {
+  width: clamp(50px, 14vw, 80px);
+}
+
+.ct-jump {
+  width: clamp(96px, 27vw, 150px);
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  background: linear-gradient(180deg, var(--gold-2), var(--gold));
+  color: var(--gold-ink);
+  box-shadow: 0 5px 0 #b07a10;
+}
+
+.ct-jump.on {
+  box-shadow: 0 1px 0 #b07a10;
+}
+
+@media (max-height: 680px) {
+  .ct-pad { height: 56px; }
+}
+
+/* ---------- result ---------- */
+#screen-result .bar {
+  margin-bottom: 12px;
+}
+
+.ct-result {
+  margin: auto 0;
+  background: var(--surface);
+  border-radius: 24px;
+  padding: 24px 18px 18px;
+  box-shadow: var(--shadow);
+  text-align: center;
+  animation: rise 0.4s ease both;
+}
+
+.ct-result-badge {
+  display: grid;
+  place-items: center;
+  height: 64px;
+}
+
+.ct-result-badge .ico {
+  width: 64px;
+  height: 64px;
+}
+
+.ct-result h2 {
+  margin: 10px 0 2px;
+  font-size: 1.8rem;
+  font-weight: 800;
+}
+
+.res-mode {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+.res-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 20px 0 10px;
+}
+
+.res-stats div {
+  background: var(--bg-2);
+  border-radius: 14px;
+  padding: 10px 4px;
+}
+
+.res-stats div.hl {
+  background: linear-gradient(180deg, var(--gold-2), var(--gold));
+  color: var(--gold-ink);
+}
+
+.res-stats dt {
+  font-size: 0.72rem;
+  opacity: 0.8;
+}
+
+.res-stats dd {
+  margin: 2px 0 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.res-extra {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+
+.res-submit {
+  min-height: 24px;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+}
+
+.res-submit.ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.res-submit.err {
+  color: var(--bad);
+}
+
+.res-submit.busy span::after {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 6px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.res-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.res-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.res-row .btn {
+  padding-inline: 10px;
+  white-space: nowrap;
+  font-size: 0.95rem;
+}
+
+/* ---------- animations ---------- */
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+/* ---------- Cantum's own ---------- */
+.ct-play {
+  font-size: 1.15rem;
+  min-height: 56px;
+}
+
+.ct-best {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+
+.ct-facts b {
+  font-size: 1.15rem;
+}
+
+.ct-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 12px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: var(--shadow);
+}
+
+.ct-reset svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ct-reset:disabled {
+  opacity: 0.55;
+}
+
+/* Langkah, Ulang, Petunjuk and the clock in one row: on a phone the two buttons keep their
+   icons only (their aria-labels still name them); with their words they fit from about 480px. */
+@media (max-width: 480px) {
+  .ct-reset span {
+    display: none;
+  }
+
+  .ct-reset {
+    padding-inline: 10px;
+  }
+}
+
+.ct-stage canvas {
+  cursor: grab;
+}
+
+.ct-stage canvas.dragging {
+  cursor: grabbing;
+}
+
+/* The level card: what its points are worth (later levels more). */
+.ct-card .ct-worth {
+  display: table;
+  margin: 0 auto 14px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: var(--bg-2);
+  color: var(--ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-brand, .ct-card, .ct-result, .ct-hint { animation: none; }
+}
+
+/* Messages (the hints, Tunjuk jalan) as wide as their words need, up to the game's column, not
+   wrapped at half the screen (base.css centres the toast with left: 50%, which on its own lets
+   it grow only into the right half). */
+.toast {
+  width: max-content;
+  max-width: min(488px, calc(100vw - 32px));
+  text-align: center;
+}
