@@ -97,6 +97,11 @@ function route() {
   leaveRound(); // ‹ or the phone's Back during a shift
   if (name === 'tamat' && lastResult) return renderResult();
   if (name === 'papan') return openBoard();
+  // Anything else shows home: #/tamat after a reload (the result isn't kept), or an unknown address.
+  // Its address becomes home's too. Left as #/tamat, the next shift's result (#/tamat again) would
+  // sit on top of it, and ‹ (history.back) would land on the same address: no hashchange, so
+  // nothing would happen.
+  if (name) history.replaceState({ ...(history.state ?? {}), up: false }, '', '#/');
   renderHome();
 }
 
@@ -333,13 +338,13 @@ function tickBonus() {
   setBonus(Math.min(1, Math.max(0, (2 * fast - secs) / fast)));
 }
 
-const TYPE_LABEL = { subnet: 'Subnet', firewall: 'Firewall', config: 'Konfigurasi', pasang: 'Pasang' };
+const TYPE_LABEL = { subnet: 'Subnet', firewall: 'Firewall', config: 'Konfigurasi', pasang: 'Pasang', diagnos: 'Diagnos' };
 
 /** Who the ticket is from: a unit, a gateway, or the device being configured. */
 function ticketFrom(t, r) {
   const unit = UNITS[(r.index * 5 + (r.daily ? 0 : 3)) % UNITS.length];
   if (t.type === 'config') return `Peranti: ${t.device}`;
-  return `${{ subnet: 'Daripada', firewall: 'Gerbang', pasang: 'Projek' }[t.type]}: ${unit}`;
+  return `${{ subnet: 'Daripada', firewall: 'Gerbang', pasang: 'Projek', diagnos: 'Aduan' }[t.type]}: ${unit}`;
 }
 
 /** The line lit once a ticket is answered: the ACL line that decided, or the config line at fault. */
@@ -393,6 +398,7 @@ async function showTicket() {
   const wire = t.kind === 'wire';
   s.wire = wire ? { t, links: [], cable: 'straight', pending: null, misses: 0, rows: null, note: '' } : null;
   $('#tk-wire').hidden = !wire;
+  $('#sn-wire-tools').hidden = !wire;
   box.classList.toggle('sn-wire', wire);
   box.classList.add('locked');
   if (wire) renderWire();
@@ -480,8 +486,21 @@ async function settle(i, misses = 0) {
   $('#sn-explain').textContent = t.explain;
   $('#btn-next').textContent = r.over ? 'Tamat syif' : 'Tiket seterusnya';
   $('#sn-result').hidden = false;
-  $('#sn-result').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   $('#btn-next').focus({ preventScroll: true });
+  revealExplanation(s);
+}
+
+/**
+ * After a wrong answer: down to the bottom, so the explanation and Tiket seterusnya are in view
+ * however long the ticket. A moment after the tap rather than in it: a smooth scroll started
+ * during the tap can be cancelled by the browser's own handling of it (iOS especially).
+ */
+function revealExplanation(s) {
+  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(() => {
+    if (session !== s || !s.waiting) return;
+    $('#sn-result').scrollIntoView({ block: 'end', behavior: smooth ? 'smooth' : 'auto' });
+  }, 80);
 }
 
 function showVerdict(text, right) {
@@ -521,11 +540,23 @@ function svg(tag, attrs, parent) {
 const CABLE_COLOUR = { straight: '#38bdf8', cross: '#f97316', roll: '#e879f9' };
 // Where the devices and ports sit on the drawing (viewBox 360 × 400); pasang.js says which are used.
 const BOXES = { pca: [14, 40, 70, 40], pcb: [14, 110, 70, 40], lap: [14, 330, 70, 40], sw: [150, 40, 196, 110], sw2: [236, 196, 110, 60], r: [120, 300, 160, 80] };
+// Each port: where it sits, and which way a cable leaves it (u, d, l, r): out of its device, as a
+// patch cord would, so cables curve away from the boxes and the labels sit on the other side.
 const PORTS = {
-  'pca:eth': [84, 60], 'pcb:eth': [84, 130], 'lap:usb': [84, 350],
-  'sw:fa1': [172, 84], 'sw:fa2': [216, 84], 'sw:fa3': [260, 84], 'sw:fa4': [304, 84], 'sw:gi1': [194, 128], 'sw:gi2': [282, 128],
-  'sw2:gi1': [290, 236], 'r:gi0': [150, 344], 'r:gi1': [200, 344], 'r:con': [250, 344],
+  'pca:eth': [84, 60, 'r'], 'pcb:eth': [84, 130, 'r'], 'lap:usb': [84, 350, 'r'],
+  'sw:fa1': [172, 76, 'u'], 'sw:fa2': [216, 76, 'u'], 'sw:fa3': [260, 76, 'u'], 'sw:fa4': [304, 76, 'u'],
+  'sw:gi1': [194, 134, 'd'], 'sw:gi2': [282, 134, 'd'],
+  'sw2:gi1': [290, 236, 'u'], 'r:gi0': [150, 344, 'u'], 'r:gi1': [200, 344, 'u'], 'r:con': [250, 344, 'u'],
 };
+const OUT = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
+
+/** A cable from port a to port b: leaving each straight out of its device, then curving to meet. */
+function cablePath(a, b) {
+  const [x1, y1, d1] = PORTS[a], [x2, y2, d2] = PORTS[b];
+  const k = Math.min(90, Math.max(28, Math.hypot(x2 - x1, y2 - y1) * 0.45));
+  const [ax, ay] = OUT[d1], [bx, by] = OUT[d2];
+  return `M${x1} ${y1} C${x1 + ax * k} ${y1 + ay * k} ${x2 + bx * k} ${y2 + by * k} ${x2} ${y2}`;
+}
 
 /** The lab drawn on the ticket, and under it the cables to pick from, the check and what it found. */
 function renderWire() {
@@ -539,30 +570,40 @@ function renderWire() {
     svg('rect', { x, y, width: bw, height: bh, rx: 8, class: 'sn-wire-dev' }, board);
     svg('text', { x: x + bw / 2, y: y + 13, class: 'sn-wire-name' }, board).textContent = WIRE_DEVICES[d].name;
   }
+  // Each cable over a dark casing, so it stays crisp where it crosses a box or another cable.
   for (const k of w.links) {
-    const [x1, y1] = PORTS[k.a], [x2, y2] = PORTS[k.b];
-    svg('path', { d: `M${x1} ${y1} Q${(x1 + x2) / 2} ${Math.max(y1, y2) + 30} ${x2} ${y2}`, class: `sn-wire-cable ${k.cable}`, stroke: CABLE_COLOUR[k.cable] }, board);
+    const d = cablePath(k.a, k.b);
+    svg('path', { d, class: 'sn-wire-casing' }, board);
+    svg('path', { d, class: `sn-wire-cable ${k.cable}`, stroke: CABLE_COLOUR[k.cable] }, board);
   }
   const linkAt = (id) => w.links.find((k) => k.a === id || k.b === id);
   for (const d of t.devices) for (const p of Object.keys(WIRE_DEVICES[d].ports)) {
     const id = `${d}:${p}`;
-    const [x, y] = PORTS[id];
+    const [x, y, out] = PORTS[id];
     const used = linkAt(id);
+    const pending = w.pending === id;
     const g = svg('g', { class: 'sn-wire-port', role: 'button', tabindex: s.locked ? -1 : 0, 'data-port': id,
       'aria-label': `${portName(id)}${used ? `, berkabel ${WIRE_CABLES[used.cable]}` : ''}`, 'aria-pressed': String(w.pending === id) }, board);
     svg('circle', { cx: x, cy: y, r: 20, class: 'sn-wire-hit' }, g);
-    svg('rect', { x: x - 9, y: y - 7, width: 18, height: 14, rx: 3, fill: w.pending === id ? '#facc15' : used ? CABLE_COLOUR[used.cable] : '#07111e' }, g);
-    svg('text', { x, y: y + (y > 300 ? -17 : 17), class: 'sn-wire-label' }, g).textContent = WIRE_DEVICES[d].ports[p];
+    // The first end chosen: a ring that pulses until the second is tapped.
+    if (pending) svg('rect', { x: x - 15, y: y - 12, width: 30, height: 24, rx: 6, class: 'sn-wire-ring' }, g);
+    // An RJ45 socket: the jack (the cable's colour once a plug is in), its opening with the latch
+    // notch, and its link light, lit with a cable in.
+    svg('rect', { x: x - 11, y: y - 8, width: 22, height: 16, rx: 3, class: 'sn-wire-jack', fill: used ? CABLE_COLOUR[used.cable] : pending ? '#3a2c00' : '#020a05' }, g);
+    svg('path', { d: `M${x - 6} ${y + 5}V${y - 2}H${x - 2.5}V${y - 4.5}H${x + 2.5}V${y - 2}H${x + 6}V${y + 5}Z`, class: used ? 'sn-wire-plug' : 'sn-wire-slot' }, g);
+    svg('circle', { cx: x + 8.3, cy: y - 5.2, r: 1.5, class: `sn-wire-led${used ? ' on' : ''}` }, g);
+    // The label on the side away from the cable.
+    svg('text', { x, y: y + (out === 'd' ? -18 : 18), class: 'sn-wire-label' }, g).textContent = WIRE_DEVICES[d].ports[p];
   } // taps and keys: initWirePorts
-  $('#tk-wire').replaceChildren(board);
-  if (focused) $(`#tk-wire [data-port="${focused}"]`)?.focus();
-
-  const tray = h('div', 'sn-wire-tray');
+  // Above the ticket: what to do, then the cables to pick from (one is chosen before its ports are tapped).
+  const focusedCable = document.activeElement?.dataset?.cable;
+  const tray = h('div', `sn-wire-tray${s.locked && !w.closed ? ' locked' : ''}`); // dim in the first look, as the choices are
   tray.setAttribute('role', 'group');
   tray.setAttribute('aria-label', 'Jenis kabel');
   for (const [key, name] of Object.entries(WIRE_CABLES)) {
     const b = h('button', 'sn-wire-cable-btn');
     b.type = 'button';
+    b.dataset.cable = key;
     b.disabled = s.locked;
     b.setAttribute('aria-pressed', String(w.cable === key));
     const swatch = h('i');
@@ -574,6 +615,11 @@ function renderWire() {
   const hint = h('p', 'sn-wire-hint', w.note || (w.pending ? `Hujung pertama: ${portName(w.pending)}. Ketik port kedua.`
     : 'Pilih kabel, ketik satu port kemudian port yang lain. Ketik port berkabel untuk menanggalkan kabel.'));
   if (w.note) hint.classList.add('bad');
+  // Closed: the cables stay as the drawing's key, without the instructions.
+  $('#sn-wire-tools').replaceChildren(...(w.closed ? [tray] : [hint, tray]));
+  $('#tk-wire').replaceChildren(board);
+  if (focused) $(`#tk-wire [data-port="${focused}"]`)?.focus();
+  if (focusedCable) $(`#sn-wire-tools [data-cable="${focusedCable}"]`)?.focus();
   const rows = h('ul', 'sn-wire-rows');
   rows.hidden = !w.rows;
   for (const row of w.rows ?? []) rows.append(h('li', row.ok ? 'ok' : 'bad', `${row.ok ? '✓' : '✗'} ${row.text}`));
@@ -582,7 +628,7 @@ function renderWire() {
   check.disabled = s.locked;
   check.addEventListener('click', wireCheck);
   // Closed: the drawing says it all (the right wiring, or the player's own when right).
-  $('#sn-choices').replaceChildren(...(w.closed ? [tray] : [tray, hint, rows, check]));
+  $('#sn-choices').replaceChildren(...(w.closed ? [] : [rows, check]));
 }
 
 /**

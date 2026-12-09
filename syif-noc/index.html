@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Syif NOC</title>
-  <meta name="description" content="Syif NOC: selesaikan tiket rangkaian kampus. Kira subnet, baca ACL firewall, konfigurasi router dan switch, pasang kabel. Cabaran Harian dan Main Bebas.">
-  <meta name="theme-color" content="#1e3a5f">
+  <meta name="description" content="Syif NOC: selesaikan tiket rangkaian kampus. Kira subnet, baca ACL firewall, konfigurasi router dan switch, pasang kabel, diagnos aduan pengguna. Cabaran Harian dan Main Bebas.">
+  <meta name="theme-color" content="#000000">
   <script src="../shared/theme-boot.js"></script>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,6 +21,7 @@
   <link rel="modulepreload" href="js/firewall.js">
   <link rel="modulepreload" href="js/config.js">
   <link rel="modulepreload" href="js/pasang.js">
+  <link rel="modulepreload" href="js/diagnos.js">
   <link rel="modulepreload" href="js/sound.js">
   <link rel="modulepreload" href="../shared/appswarga.js">
   <link rel="modulepreload" href="../shared/touch-buttons.js">
@@ -66,7 +67,7 @@
       <div class="puzzle-brand">
         <img src="icon.svg" alt="" width="84" height="84">
         <h1>Syif NOC</h1>
-        <p>Jurutera rangkaian bertugas: subnet, firewall, konfigurasi dan pemasangan.</p>
+        <p>Jurutera rangkaian bertugas: subnet, firewall, konfigurasi, pemasangan dan diagnos.</p>
       </div>
 
       <div class="sn-cards">
@@ -75,7 +76,7 @@
             <span class="tag tag-gold">Cabaran Harian</span>
             <span class="sn-card-date" id="daily-date"></span>
           </div>
-          <p class="sn-card-text" id="daily-status">12 tiket yang sama untuk semua pemain hari ini. Satu cubaan.</p>
+          <p class="sn-card-text" id="daily-status">15 tiket yang sama untuk semua pemain hari ini. Satu cubaan.</p>
           <button type="button" class="btn btn-gold" id="btn-daily">Main</button>
         </article>
         <article class="sn-card sn-card-free">
@@ -108,6 +109,7 @@
             <button type="button" data-type="firewall" aria-pressed="false">Firewall</button>
             <button type="button" data-type="config" aria-pressed="false">Konfigurasi</button>
             <button type="button" data-type="pasang" aria-pressed="false">Pasang</button>
+            <button type="button" data-type="diagnos" aria-pressed="false">Diagnos</button>
           </div>
         </div>
         <button type="button" class="switch-row" id="set-sound" role="switch" aria-checked="true">
@@ -127,7 +129,7 @@
         Papan Markah
       </button>
 
-      <button type="button" class="app-version" id="btn-version" aria-label="Versi 1.1. Ketik untuk muat semula permainan.">Versi 1.1</button>
+      <button type="button" class="app-version" id="btn-version" aria-label="Versi 1.2. Ketik untuk muat semula permainan.">Versi 1.2</button>
     </section>
 
     <!-- Permainan: the ticket queue -->
@@ -146,10 +148,12 @@
       <div class="sn-hud">
         <div><small>Skor</small><b id="hud-score">0</b></div>
         <div class="sn-hud-mid"><span class="sn-combo" id="hud-combo" hidden></span><small id="hud-streak">Berturut: 0</small></div>
-        <div class="sn-hud-end"><small>Tiket</small><b id="hud-ticket">1/12</b></div>
+        <div class="sn-hud-end"><small>Tiket</small><b id="hud-ticket">1/15</b></div>
       </div>
       <!-- The speed bonus draining away while the ticket is open. -->
       <div class="sn-bonus" id="sn-bonus" aria-hidden="true"><i></i></div>
+      <!-- A wiring ticket: the cables to pick from and how to wire, above the ticket. -->
+      <div class="sn-wire-tools" id="sn-wire-tools" hidden></div>
 
       <article class="sn-ticket" id="sn-ticket" aria-live="polite">
         <header class="sn-ticket-head">
@@ -267,11 +271,12 @@
   <dialog id="dlg-help" class="dialog">
     <h2 tabindex="-1" autofocus>Cara Bermain</h2>
     <ol class="help-list">
-      <li>Satu syif ada <b>12 tiket</b>. Baca tiket, kemudian ketik jawapan (atau tekan <b>1–4</b>; <b>←</b> DENY, <b>→</b> PERMIT).</li>
+      <li>Satu syif ada <b>15 tiket</b>. Baca tiket, kemudian ketik jawapan (atau tekan <b>1–4</b>; <b>←</b> DENY, <b>→</b> PERMIT).</li>
       <li><b>Subnet</b>: cari alamat rangkaian, broadcast, julat host, mask atau saiz subnet.</li>
       <li><b>Firewall</b>: ACL dibaca dari atas; baris <b>pertama</b> yang padan menentukan. Tiada yang padan: <b>deny tersirat</b>. Subnet ditulis seperti pada router, dengan wildcard mask: <b>0.0.0.255</b> = /24, <b>0.0.255.255</b> = /16.</li>
       <li><b>Konfigurasi</b> (gaya Cisco IOS): pilih arahan yang betul, cari baris yang salah, atau ramal hasil <b>show</b>.</li>
       <li><b>Pasang</b>: jenis kabel, media ikut jarak, bilangan switch dan bajet PoE. Ada juga tiket <b>pasang kabel</b>: pilih kabel, ketik satu port kemudian port yang lain, dan tekan <b>Semak</b> (3 cubaan; setiap semakan gagal mengurangkan markah).</li>
+      <li><b>Diagnos</b>: pengguna mengadu, tiket menunjukkan apa yang dicetak oleh PC (<b>ipconfig</b>, <b>ping</b>, <b>tracert</b>). Bandingkan dengan tetapan makmal dan cari puncanya.</li>
       <li>Jawab pantas untuk bonus (bar di atas tiket). Betul berturut-turut: ×2 dari 3, ×3 dari 6. Jam tiket berhenti semasa bantuan ini dibuka, dan tiket disembunyikan.</li>
       <li>Salah? Penerangannya dipaparkan. Semua tiket yang salah boleh disemak di akhir syif.</li>
       <li><b>Cabaran Harian</b>: tiket yang sama untuk semua, satu cubaan sehari.</li>

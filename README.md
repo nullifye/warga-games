@@ -28,7 +28,7 @@ AppsWarga app (hub repo: `nullifye/arcade`). Static site on GitHub Pages, no bui
 | Teka Negara (name the country lit up on a 3D globe) | [`teka-negara/`](teka-negara/) | https://nullifye.github.io/warga-games/teka-negara/ |
 | Huffaz Cilik (revise Juz 'Amma by heart: written and oral tests with a 3D ustaz or ustazah) | [`huffaz-cilik/`](huffaz-cilik/) | https://nullifye.github.io/warga-games/huffaz-cilik/ |
 | Hikayat Warga (a life sim, year by year; the longest family legacy scores most) | [`simulasi-hidup/`](simulasi-hidup/) | https://nullifye.github.io/warga-games/simulasi-hidup/ |
-| Syif NOC (a network engineer's shift: subnet, firewall, IOS config and cabling tickets) | [`syif-noc/`](syif-noc/) | https://nullifye.github.io/warga-games/syif-noc/ |
+| Syif NOC (a network engineer's shift: subnet, firewall, IOS config, cabling and diagnosis tickets) | [`syif-noc/`](syif-noc/) | https://nullifye.github.io/warga-games/syif-noc/ |
 | Guru Vokal (fly a bird with your voice: 15 levels, 5 stages) | [`guru-vokal/`](guru-vokal/) | https://nullifye.github.io/warga-games/guru-vokal/ |
 | Cantum (puzzle platformer: join torn map pieces, walk to the lecture hall) | [`cantum/`](cantum/) | https://nullifye.github.io/warga-games/cantum/ |
 
@@ -1706,7 +1706,7 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
 
 ## Syif NOC
 
-- A shift on the campus network desk: **12 tickets**, one at a time, each a question with four
+- A shift on the campus network desk: **15 tickets**, one at a time, each a question with four
   choices (tap, or 1–4) or DENY / PERMIT (← →). **Subnet** tickets (`js/subnet.js`): the network,
   broadcast, first or last host of an address, the hosts in a subnet, a mask or wildcard mask,
   whether two hosts share a subnet, the smallest subnet for N hosts, and how many /q fit in a /p.
@@ -1734,13 +1734,31 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   quarter of the points, and the third closes the ticket and draws the right wiring. Mudah: 2
   cables to named ports. Sederhana: 3, the PC into its VLAN's ports as the config's comments say.
   Susah: 5, the VLANs named apart from the ports, a crossover from switch to switch and the console.
+  **Diagnos** tickets (`js/diagnos.js`): a user's complaint (in one of ten campus places), the
+  place's real settings when they matter (its subnet and router), and what was run on the PC, the
+  switch or the router; the player names the cause. Each is a small LAN with one thing wrong and
+  its clue in the output, and every cause comes in versions with their own clue and story: DHCP (a
+  169.254 address, a failed `ipconfig /renew`, a pool with every address leased), DNS (`ping` by
+  name, `nslookup` timing out, `ERR_NAME_NOT_RESOLVED`, each while the address answers), cable or
+  port ("Media disconnected", `notconnect`, thousands of CRC errors), the default gateway (not the
+  router, in the next subnet, or none), a mask wider than the place's (the host next door looks
+  local), one address twice (two `ipconfig`s, Windows' warning, the router's `DUPADDR`), past the
+  gateway (the data centre or the internet lost while the router answers), one port refused while
+  ping works (HTTPS, SSH, RDP or MySQL: a firewall), a port in the students' VLAN (`show vlan
+  brief` or `switchport`), port security (`err-disabled` after a desk switch, `Secure-shutdown`
+  after a new PC), a loop (`MACFLAP` with the CPU full, or Spanning Tree off with broadcasts in the
+  millions), or a `tracert` that stops (check the first hop with no answer, not the last that
+  answered). A shift draws them from a deck: every cause of the level before any comes back, never
+  one twice in a row, and each cause's versions in turn. The wrong choices are the usual first
+  guesses that the clue rules out, never one it leaves open (a ping lost past the gateway is never
+  offered with "a firewall blocks it"). Mudah: 6 causes; Sederhana: 8; Susah: 12, on /25–/27.
 - Levels: **Mudah** (/24–/30; lists of 3 lines with no subnets), **Sederhana** (/16–/30; 4 lines
   with /16 and /24 source subnets), **Susah** (/8–/30, wildcard masks and counting subnets; 5 lines,
   inner blocks off the octet, a specific line above a broader one of the other action, so the
   order decides). A list's subnets are always written as IOS takes them, with a wildcard mask
   (`/24` doesn't parse in an ACL, as the config tickets teach). Konfigurasi and Pasang grow the same way (Mudah: addresses, default route,
   access VLAN, cables and media; Susah: static routes, trunks, ACLs, OSPF, PoE). **Jenis tiket**:
-  Campur (3 of each type, shuffled), Subnet, Firewall, Konfigurasi or Pasang.
+  Campur (3 of each of the 5 types, shuffled), Subnet, Firewall, Konfigurasi, Pasang or Diagnos.
 - Every ticket is made in code from a seed, so **Cabaran Harian** (Sederhana, Campur, one try a
   day, saved at every answer, a try cut off by closing the app still counts) gives everyone the
   same shift. It is opened on the board as it starts (`openDaily` in `shared/leaderboard.js`, hub
@@ -1759,21 +1777,21 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   reason, and accuracy by type.
 - Points: the level's 10, 20 or 40 a right answer, +50% within its fast time (Mudah 8 s subnet / 6 s
   firewall, 14 / 20 / 26 s for a config ticket, 8 / 12 / 16 s for an installation one, 8 s a cable
-  for a wiring ticket; less and less, none from twice that; the bar over the
+  for a wiring ticket, 10 / 14 / 18 s for a diagnosis; less and less, none from twice that; the bar over the
   ticket drains with it), times the streak (×2 from 3 right in a row, ×3 from 6). Choices open
   0.6 s after a ticket shows and a right answer shows for 0.6 s, so a ticket takes at least 1.2 s:
-  at most 180 a ticket, 150 a second, and 1,740 a shift, as the streak builds (`MAX_POINTS`,
-  `MAX_PER_SECOND` in `js/rules.js`, checked by the tests; the hub allows 1,800 and 150). A
+  at most 180 a ticket, 150 a second, and 2,280 a shift, as the streak builds (`MAX_POINTS`,
+  `MAX_PER_SECOND` in `js/rules.js`, checked by the tests; the hub allows 2,400 and 150). A
   shift's time is rounded up. Each shift is sent with its own round id.
 - Fair play: Cara Bermain and the question before leaving Cabaran Harian stop the ticket's clock
   and hide the ticket and its choices until they close (opened in the first 0.6 s, the clock
   starts once they close), so a pause is no time to work a ticket out. Leaving part-way
   records the shift if it has points (Cabaran Harian asks first, and always counts).
-- Rules in `syif-noc/js/rules.js`, `subnet.js`, `firewall.js`, `config.js` and `pasang.js`,
+- Rules in `syif-noc/js/rules.js`, `subnet.js`, `firewall.js`, `config.js`, `pasang.js` and `diagnos.js`,
   unit-tested (`syif-noc/tests/`: worked examples, and thousands of generated tickets checked
   again independently: the subnet maths, the ACL's first match, configs read back from their own
   text, one right answer among distinct choices, wiring read back against its config and the cable
-  rule). Synthesised sounds (`js/sound.js`). The choices
+  rule, each diagnosis's cause worked out again from its own console lines). Synthesised sounds (`js/sound.js`). The choices
   answer on the finger's lift, not as it lands (no `data-press`): a long ticket scrolls. The
   wiring ports are SVG, outside `shared/touch-buttons.js`, so they do the same themselves: a tap
   counts on the lift, and the click after it (which would land on the redrawn port) is swallowed.

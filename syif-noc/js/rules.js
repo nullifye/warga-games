@@ -3,16 +3,19 @@
 // Cabaran Harian gives everyone the same shift.
 //
 // A shift is TICKETS tickets, one at a time, each a question with 2 to 4 choices: subnet tickets
-// (subnet.js), firewall tickets (firewall.js), configuration tickets (config.js) and installation
-// tickets (pasang.js), some of them cabling a small lab by hand. A right answer scores the level's base, plus up
+// (subnet.js), firewall tickets (firewall.js), configuration tickets (config.js), installation
+// tickets (pasang.js), some of them cabling a small lab by hand, and diagnosis tickets (diagnos.js:
+// a user's fault, what their PC printed, and its cause). A right answer scores the level's base, plus up
 // to half again for speed, times the streak; a wrong one shows why, and the streak starts again.
 import { mulberry32, hashString } from '../../shared/rng.js';
 import { randomSubnetTicket, shuffled } from './subnet.js';
 import { firewallTicket } from './firewall.js';
 import { configTicket } from './config.js';
 import { pasangTicket } from './pasang.js';
+import { randomDiagnosTicket, diagnosDeck } from './diagnos.js';
 
-export const TICKETS = 12;
+/** 15: Campur gives each of the 5 types 3 tickets. */
+export const TICKETS = 15;
 
 /**
  * Levels. base: points for a right answer before the speed bonus and the streak. fast: answered
@@ -20,9 +23,9 @@ export const TICKETS = 12;
  * that (a firewall list is quicker to read than a subnet to work out; a config takes longest).
  */
 export const LEVELS = {
-  mudah: { name: 'Mudah', base: 10, fast: { subnet: 8, firewall: 6, config: 14, pasang: 8 }, hint: 'Subnet /24–/30 · ACL 3 baris · konfigurasi asas' },
-  sederhana: { name: 'Sederhana', base: 20, fast: { subnet: 12, firewall: 9, config: 20, pasang: 12 }, hint: 'Subnet /16–/30 · ACL dengan subnet · laluan dan trunk' },
-  susah: { name: 'Susah', base: 40, fast: { subnet: 18, firewall: 14, config: 26, pasang: 16 }, hint: 'Subnet /8–/30 · ACL bertindih · OSPF, PoE' },
+  mudah: { name: 'Mudah', base: 10, fast: { subnet: 8, firewall: 6, config: 14, pasang: 8, diagnos: 10 }, hint: 'Subnet /24–/30 · ACL 3 baris · konfigurasi asas' },
+  sederhana: { name: 'Sederhana', base: 20, fast: { subnet: 12, firewall: 9, config: 20, pasang: 12, diagnos: 14 }, hint: 'Subnet /16–/30 · ACL dengan subnet · laluan dan trunk' },
+  susah: { name: 'Susah', base: 40, fast: { subnet: 18, firewall: 14, config: 26, pasang: 16, diagnos: 18 }, hint: 'Subnet /8–/30 · ACL bertindih · OSPF, PoE' },
 };
 
 export const TYPES = {
@@ -31,6 +34,7 @@ export const TYPES = {
   firewall: { name: 'Firewall', hint: 'Baca ACL: permit atau deny' },
   config: { name: 'Konfigurasi', hint: 'Arahan IOS, cari kesilapan, ramal show' },
   pasang: { name: 'Pasang', hint: 'Kabel, media, switch, bajet PoE' },
+  diagnos: { name: 'Diagnos', hint: 'Baca ipconfig, ping, tracert: cari puncanya' },
 };
 
 /** Cabaran Harian: one shift at Sederhana, mixed, the same tickets for everyone that day. */
@@ -55,8 +59,8 @@ export function pointsFor(level, type, streak, seconds, fast = undefined) {
 /**
  * The board's limits. Each ticket shows for at least MIN_TICKET_S (the choices open after a short
  * look, then the answer shows), so a ticket scores at most MAX_PER_SECOND a second. MAX_POINTS is
- * a perfect, instant Susah shift as the streak really builds (×1, ×1, ×2, ×2, ×2, then ×3): 1,740,
- * not 12 × the ×3 ticket, so the board can turn away a score no shift can reach.
+ * a perfect, instant Susah shift as the streak really builds (×1, ×1, ×2, ×2, ×2, then ×3): 2,280,
+ * not 15 × the ×3 ticket, so the board can turn away a score no shift can reach.
  */
 export const MIN_TICKET_S = 1.2;
 const TOP_TICKET = Math.max(...Object.values(LEVELS).map((l) => l.base)) * 1.5;
@@ -65,7 +69,7 @@ export const MAX_POINTS = Array.from({ length: TICKETS }, (_, i) => Math.round(T
   .reduce((a, b) => a + b, 0);
 export const MAX_PER_SECOND = Math.ceil(MAX_TICKET_POINTS / MIN_TICKET_S);
 
-export const TICKET_TYPES = ['subnet', 'firewall', 'config', 'pasang'];
+export const TICKET_TYPES = ['subnet', 'firewall', 'config', 'pasang', 'diagnos'];
 
 /** The order of a shift's tickets: for Campur, an even share of each type, shuffled. */
 export function ticketTypes(type, rng) {
@@ -74,14 +78,16 @@ export function ticketTypes(type, rng) {
   return shuffled(TICKET_TYPES.flatMap((t) => Array(each).fill(t)), rng);
 }
 
-const MAKE = { subnet: randomSubnetTicket, firewall: firewallTicket, config: configTicket, pasang: pasangTicket };
+const MAKE = { subnet: randomSubnetTicket, firewall: firewallTicket, config: configTicket, pasang: pasangTicket, diagnos: randomDiagnosTicket };
 export function makeTicket(type, level, rng) {
   return { type, ...MAKE[type](level, rng) };
 }
 
 export function newRound({ level = 'mudah', type = 'campur', seed = 1, daily = false } = {}) {
   const rng = mulberry32(typeof seed === 'string' ? hashString(seed) : seed);
-  const tickets = ticketTypes(type, rng).map((t) => makeTicket(t, level, rng));
+  // A shift's diagnosis tickets come from one deck: every cause before any comes back (diagnos.js).
+  const diagnos = diagnosDeck(level, rng);
+  const tickets = ticketTypes(type, rng).map((t) => (t === 'diagnos' ? { type: t, ...diagnos() } : makeTicket(t, level, rng)));
   return { level, type, daily, tickets, index: 0, score: 0, streak: 0, bestStreak: 0, answered: [], over: false, endReason: null };
 }
 

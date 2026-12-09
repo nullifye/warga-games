@@ -683,6 +683,7 @@
       "syif-noc/js/firewall.js",
       "syif-noc/js/config.js",
       "syif-noc/js/pasang.js",
+      "syif-noc/js/diagnos.js",
       "syif-noc/js/sound.js",
       "shared/appswarga.js",
       "shared/touch-buttons.js",
