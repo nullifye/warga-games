@@ -621,6 +621,7 @@
       "cantum/js/generate.js",
       "cantum/js/reach.js",
       "cantum/js/levels.js",
+      "cantum/js/plan.js",
       "cantum/js/scene.js",
       "cantum/js/sound.js",
       "shared/appswarga.js",

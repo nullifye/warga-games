@@ -1692,10 +1692,32 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   four-chord loop with a soft piano melody made up as it plays. It builds a layer at a time (bass,
   melody, a warm swell) and falls back to just the picking, round and round. It starts at the
   first tap, fades out when the tab is hidden, and has its own Muzik switch beside Bunyi.
+- **Petunjuk** (beside Ulang): the next thing to do, shown on the mat: the piece to move glows,
+  its slot is dashed in gold with an arrow (or a curved arrow for a turn), and a bouncing arrow
+  shows where to walk first if the student is locking that piece, or the switch or card to get
+  first. It lasts until a piece moves; tapping again while it shows just repeats its words.
+  Each hint that shows a piece to move costs the level's points × 0.85 (as in Sudoku), and its
+  first words say so; one with the way already open (just walk, maybe by the card or switch)
+  is free. While a hint is being worked out the level holds still, clock and all, and the mat
+  can't be touched, so a slow phone costs no time. A layout the player has made with no way
+  left at all (a piece turned or moved where it can't come back from) gets no hint and no
+  charge, only "tekan Ulang". Ulang deals a level clean of hints and of Tunjuk jalan (they
+  told nothing about it); its time and moves still carry on.
+- **Tunjuk jalan (0 mata)** (on the Rehat card): the level done for the player, pieces sliding
+  and turning, the student walking and jumping with the real physics. The level then earns
+  nothing and counts as skipped, as Langkau; a dead-end layout is dealt afresh first, as Ulang.
+- Both come from `cantum/js/plan.js`. `planMoves` is a weighted best-first search over layouts,
+  steered towards the layout before the shuffle (`goal`, kept by `shuffleLevel`) and stopping at
+  the first where the student's reach (reach.js) gets to the door; it runs in a module worker
+  (`plan-worker.js`, on the page where there is none), a few ms on most levels and about 1.5 s
+  at worst on a laptop. Walking follows reach.js's `route`, a hop at a time, each hop a short
+  search over the real `step()` from the game's own state (lamps, ghost and all), so playing
+  its inputs back does just what the search saw; it never stops under a swinging lamp.
+  `cantum/tests/plan.test.mjs` plays dealt levels of every stage to the door this way.
 - Score per level: 400 for reaching the door, up to 300 for speed (−4 a second) and up to 300
   for few moves (−15 a move; levels are random, so there is no fixed par), × the level's worth
   (`levelX`: ×1 at level 1, a quarter more each level, ×3 at level 9; shown on the level's
-  card), so a whole run earns at most 18,000 and replaying level 1 isn't the way up the board.
+  card), × 0.85 for each hint, so a whole run earns at most 18,000 and replaying level 1 isn't the way up the board.
   Ulang deals a whole new level (time and moves carry on); Langkau skips a level for 0 points.
   Leaving a run with points records it, its time rounded up.
 - Score limits: 18,000 a run: **20,000**. The fastest each level can be walked (a search over

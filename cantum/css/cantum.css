@@ -219,13 +219,30 @@ body[data-screen='game'] {
   box-shadow: var(--shadow);
 }
 
+/* Langkah on the left, the clock on the right, Ulang and Petunjuk in the middle under the
+   title: equal side columns keep the middle centred whatever the sides' widths. */
 .ct-status {
   flex: none;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
   margin-top: 8px;
   font-size: 0.9rem;
   color: var(--ink-2);
+}
+
+.ct-moves {
+  justify-self: start;
+}
+
+.ct-status > .ct-clock {
+  justify-self: end;
+}
+
+.ct-tools {
+  display: flex;
+  gap: 8px;
 }
 
 .ct-status > span {
@@ -558,6 +575,22 @@ body[data-screen='game'] {
   height: 15px;
 }
 
+.ct-reset:disabled {
+  opacity: 0.55;
+}
+
+/* Langkah, Ulang, Petunjuk and the clock in one row: on a narrow phone the two buttons keep
+   their icons only (their aria-labels still name them). */
+@media (max-width: 380px) {
+  .ct-reset span {
+    display: none;
+  }
+
+  .ct-reset {
+    padding-inline: 10px;
+  }
+}
+
 .ct-stage canvas {
   cursor: grab;
 }
@@ -580,4 +613,13 @@ body[data-screen='game'] {
 
 @media (prefers-reduced-motion: reduce) {
   .ct-brand, .ct-card, .ct-result, .ct-hint { animation: none; }
+}
+
+/* Messages (the hints, Tunjuk jalan) as wide as their words need, up to the game's column, not
+   wrapped at half the screen (base.css centres the toast with left: 50%, which on its own lets
+   it grow only into the right half). */
+.toast {
+  width: max-content;
+  max-width: min(488px, calc(100vw - 32px));
+  text-align: center;
 }

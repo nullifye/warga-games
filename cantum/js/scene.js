@@ -484,10 +484,139 @@ function drawPiece(ctx, s, p, x, y, ts, t, lifted, still = false) {
   }
 }
 
+const GOLD = '255, 213, 74';
+
+/** A bouncing arrow pointing down at (x, y) px. */
+function drawPointer(ctx, x, y, ts, t) {
+  const b = calm() ? 0 : Math.abs(Math.sin(t * 4)) * ts * 0.5;
+  const w = ts * 0.75;
+  ctx.save();
+  ctx.translate(x, y - b);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-w, -w);
+  ctx.lineTo(-w * 0.4, -w);
+  ctx.lineTo(-w * 0.4, -w * 2);
+  ctx.lineTo(w * 0.4, -w * 2);
+  ctx.lineTo(w * 0.4, -w);
+  ctx.lineTo(w, -w);
+  ctx.closePath();
+  ctx.fillStyle = `rgb(${GOLD})`;
+  ctx.strokeStyle = 'rgba(60, 40, 0, 0.85)';
+  ctx.lineWidth = Math.max(1.5, ts * 0.12);
+  ctx.lineJoin = 'round';
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * What a hint or Tunjuk jalan points out (plan.js explain): the piece to move, glowing; where it
+ * goes, a dashed square and an arrow; a turn, a curved arrow; where to walk or what to collect,
+ * a bouncing arrow.
+ */
+function drawGuide(ctx, g, { ts, ox, oy }, t) {
+  const pulse = calm() ? 1 : 0.6 + 0.4 * Math.sin(t * 5);
+  const L = P * ts;
+  const p = g.piece?.c != null ? g.piece : null;
+  if (g.slot) {
+    const [c, r] = g.slot;
+    const x = ox + c * L;
+    const y = oy + r * L;
+    ctx.save();
+    ctx.fillStyle = `rgba(${GOLD}, ${0.14 * pulse})`;
+    ctx.fillRect(x, y, L, L);
+    ctx.setLineDash([ts * 0.7, ts * 0.45]);
+    ctx.lineWidth = Math.max(2, ts * 0.22);
+    ctx.strokeStyle = `rgba(${GOLD}, ${0.6 + 0.4 * pulse})`;
+    ctx.strokeRect(x + ts * 0.2, y + ts * 0.2, L - ts * 0.4, L - ts * 0.4);
+    ctx.restore();
+    if (p) {
+      // An arrow from the piece's middle to the slot's.
+      const ax = ox + (p.c + 0.5) * L;
+      const ay = oy + (p.r + 0.5) * L;
+      const bx = x + L / 2;
+      const by = y + L / 2;
+      const d = Math.hypot(bx - ax, by - ay);
+      const ux = (bx - ax) / d;
+      const uy = (by - ay) / d;
+      const head = ts * 1.1;
+      ctx.save();
+      ctx.strokeStyle = `rgba(${GOLD}, 0.95)`;
+      ctx.fillStyle = `rgba(${GOLD}, 0.95)`;
+      ctx.shadowColor = 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = ts * 0.4;
+      ctx.lineWidth = Math.max(2, ts * 0.3);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ax + ux * ts, ay + uy * ts);
+      ctx.lineTo(bx - ux * head * 1.2, by - uy * head * 1.2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bx - ux * ts * 0.2, by - uy * ts * 0.2);
+      ctx.lineTo(bx - ux * head * 1.4 - uy * head * 0.7, by - uy * head * 1.4 + ux * head * 0.7);
+      ctx.lineTo(bx - ux * head * 1.4 + uy * head * 0.7, by - uy * head * 1.4 - ux * head * 0.7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  if (p) {
+    const x = ox + p.c * L;
+    const y = oy + p.r * L;
+    ctx.save();
+    ctx.shadowColor = `rgba(${GOLD}, 0.9)`;
+    ctx.shadowBlur = ts * 0.9 * pulse;
+    ctx.lineWidth = Math.max(2, ts * 0.28);
+    ctx.strokeStyle = `rgba(${GOLD}, ${0.55 + 0.45 * pulse})`;
+    ctx.stroke(piecePath(p, x, y, ts));
+    ctx.restore();
+    if (g.turn) {
+      // A quarter-turn arrow, clockwise, over the middle of the piece.
+      const cx = x + L / 2;
+      const cy = y + L / 2;
+      const r = ts * 1.6;
+      const a0 = -Math.PI * 0.9;
+      const a1 = a0 + Math.PI * 1.25 + (calm() ? 0 : 0.2 * Math.sin(t * 4));
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + ts * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgb(${GOLD})`;
+      ctx.fillStyle = `rgb(${GOLD})`;
+      ctx.lineWidth = Math.max(2, ts * 0.35);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, a0, a1);
+      ctx.stroke();
+      const hx = cx + Math.cos(a1) * r;
+      const hy = cy + Math.sin(a1) * r;
+      const tx = -Math.sin(a1);
+      const ty = Math.cos(a1);
+      const hs = ts * 0.75;
+      ctx.beginPath();
+      ctx.moveTo(hx + tx * hs, hy + ty * hs);
+      ctx.lineTo(hx - Math.cos(a1) * hs, hy - Math.sin(a1) * hs);
+      ctx.lineTo(hx + Math.cos(a1) * hs, hy + Math.sin(a1) * hs);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  if (g.cell) {
+    // Where to stand (a cell, feet in it): above the head; a tile to touch: just above it.
+    const [cx, cy] = g.cell;
+    const above = g.kind === 'free' ? 1.25 : 0.05;
+    drawPointer(ctx, ox + (cx + 0.5) * ts, oy + (cy - above) * ts, ts, t);
+  }
+}
+
 /**
  * The whole scene. drag: { piece, px, py (its top-left in px), slot: [c, r] | null, ok }.
+ * guide: what a hint or Tunjuk jalan points out (drawGuide), or null.
  */
-export function drawScene(ctx, view, s, fx, t, dt, drag) {
+export function drawScene(ctx, view, s, fx, t, dt, drag, guide = null) {
   const L = layout(view, s);
   const { ts, ox, oy } = L;
   ctx.save();
@@ -563,6 +692,7 @@ export function drawScene(ctx, view, s, fx, t, dt, drag) {
   for (const l of lamps(s)) drawLamp(ctx, L, l);
   const awake = ghostsAwake(s);
   for (const g of s.ghosts) if (!g.hidden) drawGhost(ctx, L, g, t, awake);
+  if (guide) drawGuide(ctx, guide, L, t);
   if (lifted) drawPiece(ctx, s, lifted, drag.px, drag.py, ts, t, true);
 
   // Sparks and words.

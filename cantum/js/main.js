@@ -1,8 +1,9 @@
 // Cantum: screens, the game loop, dragging pieces, the student's controls, results and the board.
 // A run goes through the levels in order; each level's points come from reaching the door, its
 // time and its moves (puzzle.js levelPoints). Leaving a run with points records it.
-import { P, DT, PLAYER, createState, step, canPlace, rebuildGrid, pieceAt, lockReason, turnPiece, levelPoints, levelX, syncGhosts, respawn } from './puzzle.js';
+import { P, DT, PLAYER, createState, step, canPlace, rebuildGrid, pieceAt, lockReason, turnPiece, levelPoints, levelX, syncGhosts, respawn, HINT_COST } from './puzzle.js';
 import { playLevel } from './generate.js';
+import { snapshotFor, planMoves, explain, autopilot } from './plan.js';
 import { createFx, say, burst, drawScene } from './scene.js';
 import { setMuted, unlockSound as unlockAudio, play as playSound, setMusic, startMusic, stopMusic } from './sound.js';
 import { initAppsWarga, appsWargaHaptic, appsWargaShare, closeMiniApp, notifyAppReady } from '../../shared/appswarga.js';
@@ -35,7 +36,9 @@ let soundOn = true; // for this visit only: nothing is saved
 let musicOn = true; // the calm music, likewise
 let game = null;
 // { index, s, phase: 'ready'|'running'|'paused'|'between'|'over', score, moves, levelTime,
-//   totalTime, cleared: [], fx, acc, lastTs, prevJump, drag, L }
+//   totalTime, cleared: [], fx, acc, lastTs, prevJump, drag, L,
+//   hints (taken on this level), hint (the one showing), hintBusy, auto (Tunjuk jalan running),
+//   shown (Tunjuk jalan used on this level: no points for it) }
 let lastResult = null;
 let rafId = 0;
 let toastTimer = 0;
@@ -158,6 +161,7 @@ function startGame() {
     index: Math.max(0, TEST_LEVEL - 1),
     s: null, phase: 'ready', score: 0, moves: 0, levelTime: 0, totalTime: 0,
     cleared: [], skipped: 0, fx: createFx(), acc: 0, lastTs: 0, prevJump: false, drag: null, L: null,
+    hints: 0, hint: null, hintBusy: false, auto: null, shown: false,
   };
   show('game');
   recordProgress();
@@ -180,6 +184,10 @@ function openLevel() {
   game.fx = createFx();
   game.levelTime = 0;
   game.phase = 'ready';
+  game.hints = 0;
+  game.hint = null;
+  game.auto = null;
+  game.shown = false;
   renderHud();
   draw(performance.now(), 0);
   const card = h('div');
@@ -218,6 +226,13 @@ function showPause() {
   dropDrag(false);
   game.phase = 'paused';
   releaseAll();
+  // Tunjuk jalan picks up again on Sambung, planned afresh (a piece it was moving went back).
+  if (game.auto) {
+    game.auto.slide = null;
+    game.auto.inputs = null;
+    game.auto.wait = 0;
+    game.auto.pilot.replan();
+  }
   playSound('rest');
   const card = h('div');
   card.append(h('h2', 'ct-pause-title', 'Rehat'));
@@ -231,14 +246,18 @@ function showPause() {
     restartLevel();
     start();
   });
-  // Stuck for good? Move on, without this level's points.
+  // Stuck for good? Watch it done (no points), or move on without this level's points.
+  const show = h('button', 'btn btn-ghost', game.auto ? 'Tunjuk jalan sedang berjalan' : 'Tunjuk jalan (0 mata)');
+  show.type = 'button';
+  show.disabled = Boolean(game.auto);
+  show.addEventListener('click', startAuto);
   const skip = h('button', 'btn btn-ghost', game.index < COUNT - 1 ? 'Langkau tahap (0 mata)' : 'Langkau (tamat)');
   skip.type = 'button';
   skip.addEventListener('click', skipLevel);
   const end = h('button', 'btn btn-ghost', game.score > 0 ? 'Tamatkan & rekod markah' : 'Tamatkan');
   end.type = 'button';
   end.addEventListener('click', () => finish(false));
-  row.append(btn, again, skip, end);
+  row.append(btn, again, show, skip, end);
   card.append(row);
   overlay(card);
 }
@@ -259,7 +278,12 @@ function loop(ts) {
   if (!game) return;
   const dt = game.lastTs ? Math.min(ts - game.lastTs, 100) / 1000 : 0;
   game.lastTs = ts;
-  if (game.phase === 'running') {
+  if (game.phase === 'running' && game.auto) runAuto(dt);
+  else if (game.phase === 'running' && game.hintBusy) {
+    // A hint being worked out: the level holds still, clock and all (a slow phone mustn't cost
+    // time), and isn't played on meanwhile.
+    game.acc = 0;
+  } else if (game.phase === 'running') {
     game.acc += dt;
     while (game.acc >= DT && game.phase === 'running') {
       game.acc -= DT;
@@ -271,6 +295,8 @@ function loop(ts) {
       for (const e of step(game.s, { ...input, jumpPressed })) onEvent(e);
     }
   }
+  if (!game) return;
+  sayHint();
   renderHud();
   draw(ts, dt);
   if (game && ['running', 'between'].includes(game.phase)) rafId = requestAnimationFrame(loop);
@@ -332,16 +358,23 @@ function onEvent(e) {
       game.phase = 'between';
       dropDrag(false);
       releaseAll();
+      game.auto = null;
+      game.hint = null;
       const lv = level();
-      const points = levelPoints(game.levelTime, s.moves, game.index);
-      game.score += points;
-      game.moves += s.moves;
-      game.cleared.push({ name: lv.name, moves: s.moves, seconds: game.levelTime, points });
       const last = game.index === COUNT - 1;
+      // Done by Tunjuk jalan (or with its help): no points, and counted as skipped, as Langkau.
+      if (game.shown) game.skipped += 1;
+      else {
+        const points = levelPoints(game.levelTime, s.moves, game.index, game.hints);
+        game.score += points;
+        game.moves += s.moves;
+        game.cleared.push({ name: lv.name, moves: s.moves, seconds: game.levelTime, points, hints: game.hints });
+        say(fx, cx, cy - 0.4, `Sampai! +${points}`, '#ffd54a');
+      }
+      if (game.shown) say(fx, cx, cy - 0.4, 'Sampai! (ditunjuk)', '#ffd54a');
       playSound(last ? 'done' : 'win');
       appsWargaHaptic('notification', 'success');
       burst(fx, cx, cy + 0.5, '#9dffb0', 22);
-      say(fx, cx, cy - 0.4, `Sampai! +${points}`, '#ffd54a');
       later(() => {
         if (game.phase !== 'between') return;
         if (last) return finish(true);
@@ -357,6 +390,12 @@ function onEvent(e) {
 function restartLevel() {
   if (!game) return;
   dropDrag(false);
+  game.auto = null;
+  game.hint = null;
+  // Hints taken, and Tunjuk jalan, were for the old level: they tell nothing about the new one,
+  // so it starts clean of them (time and moves carry on, so re-dealing for an easy level doesn't pay).
+  game.hints = 0;
+  game.shown = false;
   const moves = game.s.moves;
   game.lv = shuffled();
   renderHud();
@@ -416,6 +455,258 @@ function finish(allDone) {
   go('tamat', true);
 }
 
+// ---------- Petunjuk and Tunjuk jalan (plan.js) ----------
+
+// The planner runs in a worker, so the game keeps moving while a big level is worked out. Where
+// a module worker can't be had, it runs here instead (the page holds still for a moment).
+let planner = null; // the worker; null: not made yet; false: none to be had
+let planIds = 0;
+const planWaiting = new Map(); // id → { snap, done }
+
+function plannerFailed() {
+  planner = false;
+  for (const [id, w] of planWaiting) {
+    planWaiting.delete(id);
+    w.done(planMoves(w.snap));
+  }
+}
+
+/** A way to the door from the level as it is now (plan.js planMoves), when it's worked out. */
+function askPlan(s) {
+  const snap = snapshotFor(s);
+  if (!snap) return Promise.resolve(null);
+  if (planner === null) {
+    try {
+      planner = new Worker(new URL('./plan-worker.js', import.meta.url), { type: 'module' });
+      planner.addEventListener('message', (e) => {
+        const w = planWaiting.get(e.data.id);
+        planWaiting.delete(e.data.id);
+        w?.done(e.data.plan);
+      });
+      planner.addEventListener('error', plannerFailed);
+    } catch {
+      planner = false;
+    }
+  }
+  return new Promise((done) => {
+    // A moment first, so "Mencari…" shows before the page holds still.
+    if (!planner) return setTimeout(() => done(planMoves(snap)), 40);
+    const id = ++planIds;
+    planWaiting.set(id, { snap, done });
+    try {
+      planner.postMessage({ id, snap, maxMs: 8000 });
+    } catch {
+      plannerFailed();
+    }
+  });
+}
+
+const HINT_SAY = {
+  move: 'Seret kepingan bercahaya ke petak bertanda.',
+  turn: 'Ketik kepingan bercahaya untuk memusingkannya.',
+  free: 'Jalan ke anak panah dulu, kemudian alihkan kepingan bercahaya.',
+  K: 'Ambil kad matrik dulu.',
+  T: 'Pijak suis dulu: ia membuka pagar.',
+  door: 'Laluan sudah terbuka! Terus ke pintu Dewan Kuliah.',
+};
+
+/** What the hint showing now asks for (plan.js explain), or null once it's been done or undone. */
+function hintGuide() {
+  const hint = game?.hint;
+  if (!hint) return null;
+  // A piece moved (the hinted one or another): this hint is spent. Ask again for the next.
+  const g = game.s.moves === hint.moves ? explain(game.s, hint.step) : null;
+  if (!g) game.hint = null;
+  return g;
+}
+
+/** Says the hint's words again when what it asks for changes (walked over to the piece, say). */
+function sayHint() {
+  const g = hintGuide();
+  if (!g || g.kind === game.hint.said) return;
+  game.hint.said = g.kind;
+  toast(HINT_SAY[g.kind]);
+}
+
+/** Petunjuk: the next thing to do, shown on the mat. Each one taken costs 15% of the level's points. */
+async function askHint() {
+  if (!game || game.auto || game.hintBusy || !['running', 'ready'].includes(game.phase)) return;
+  unlockSound();
+  if (game.phase === 'ready') start();
+  appsWargaHaptic('selection');
+  // The same hint still showing: say it again, for nothing.
+  const showing = hintGuide();
+  if (showing) return toast(HINT_SAY[showing.kind]);
+  dropDrag(false);
+  const g = game;
+  const s = g.s;
+  const moves = s.moves;
+  g.hintBusy = true;
+  renderHintButton();
+  toast('Mencari petunjuk…');
+  const plan = await askPlan(s);
+  g.hintBusy = false;
+  if (game !== g || g.s !== s || g.auto) return;
+  renderHintButton();
+  if (g.phase !== 'running') return;
+  // A piece moved while it was being worked out: work it out again, from here.
+  if (s.moves !== moves) return askHint();
+  if (!plan) return toast('Petunjuk tak sempat dicari. Cuba lagi.');
+  if (plan.dead) return toast('Susunan ini buntu: tiada jalan lagi. Tekan Ulang untuk tahap baharu.');
+  // Charged only when it shows a piece to move: with the way already open (just walk, maybe by
+  // the card or switch), it tells little the level doesn't.
+  const charged = plan.moves > 0;
+  if (charged) g.hints += 1;
+  g.hint = { step: plan.steps[0], moves, said: null };
+  playSound('key');
+  const first = hintGuide();
+  if (!first) return;
+  g.hint.said = first.kind;
+  toast(charged ? `Petunjuk (markah tahap ini −15%): ${HINT_SAY[first.kind]}` : HINT_SAY[first.kind]);
+}
+
+function renderHintButton() {
+  const b = $('#btn-hint');
+  b.disabled = Boolean(game?.hintBusy || game?.auto);
+  const cost = game ? Math.round((1 - HINT_COST ** (game.hints + 1)) * 100) : 15;
+  b.setAttribute('aria-label', game?.hints ? `Petunjuk (sudah ${game.hints}; markah tahap ini −${cost}%)` : 'Petunjuk (markah tahap ini −15%)');
+}
+
+/** Tunjuk jalan: the level done for the player, piece by piece and step by step. No points for it. */
+function startAuto() {
+  if (!game || game.auto || !['ready', 'paused', 'running'].includes(game.phase)) return;
+  dropDrag(false);
+  releaseAll();
+  game.hint = null;
+  game.shown = true;
+  game.auto = { pilot: autopilot(), busy: false, inputs: null, wait: 0, slide: null, pause: 0.3, guide: null, fresh: 0 };
+  toast('Tunjuk jalan: tahap ini tanpa mata.');
+  renderHintButton();
+  start();
+}
+
+const IDLE = { left: false, right: false, down: false, jump: false, jumpPressed: false };
+const RESETS = new Set(['spike', 'lamp', 'ghost']);
+const SLIDE_S = 0.6;
+
+/** Lights the pads the run is "pressing", so it reads as play. */
+function showPads(input) {
+  for (const k of ['left', 'right', 'down', 'jump']) document.querySelector(`.ct-pad[data-key="${k}"]`)?.classList.toggle('on', Boolean(input[k]));
+}
+
+/** One frame of Tunjuk jalan: plan, walk (the real step(), fed planned inputs), move and turn pieces. */
+function runAuto(dt) {
+  const a = game.auto;
+  const s = game.s;
+  if (a.busy) return; // being planned: everything holds still meanwhile
+  if (a.slide) {
+    if (!game.drag) {
+      a.slide = null;
+      a.pilot.replan();
+      return;
+    }
+    a.slide.k = Math.min(1, a.slide.k + dt / SLIDE_S);
+    const e = 1 - (1 - a.slide.k) ** 3;
+    game.drag.px = a.slide.from[0] + (a.slide.to[0] - a.slide.from[0]) * e;
+    game.drag.py = a.slide.from[1] + (a.slide.to[1] - a.slide.from[1]) * e;
+    if (a.slide.k >= 1) {
+      a.slide = null;
+      dropDrag(true);
+      a.pause = 0.25;
+    }
+    return;
+  }
+  if (a.pause > 0) {
+    a.pause -= dt;
+    return;
+  }
+  game.acc += dt;
+  while (game.acc >= DT && game.phase === 'running' && game.auto === a && !a.busy && !a.slide && a.pause <= 0) {
+    let input = null;
+    if (a.inputs?.length) input = a.inputs.shift();
+    else if (a.wait > 0) {
+      input = IDLE;
+      a.wait -= DT;
+    }
+    if (input) {
+      game.acc -= DT;
+      game.levelTime += DT;
+      game.totalTime += DT;
+      game.prevJump = input.jump;
+      showPads(input);
+      const ev = step(s, input);
+      for (const e of ev) onEvent(e);
+      // Sent back to the start: the rest of this walk is no use; the run carries on from there.
+      if (ev.some((e) => RESETS.has(e.type))) {
+        a.inputs = null;
+        a.wait = 0;
+      }
+      continue;
+    }
+    showPads(IDLE);
+    const d = a.pilot.next(s, game.prevJump);
+    if (d.guide) a.guide = d.guide;
+    if (d.kind === 'plan') return autoPlan(a, s);
+    if (d.kind === 'walk') a.inputs = d.inputs;
+    else if (d.kind === 'wait') a.wait = d.seconds;
+    else if (d.kind === 'stuck') return autoGiveUp();
+    else return autoMove(a, s, d);
+  }
+  if (game.auto === a && (a.busy || a.slide || a.pause > 0)) game.acc = 0;
+}
+
+function autoPlan(a, s) {
+  a.busy = true;
+  askPlan(s).then((plan) => {
+    if (game?.auto !== a || game.s !== s) return;
+    a.busy = false;
+    if (plan?.dead) return autoFreshLevel(a);
+    a.pilot.setPlan(plan);
+  });
+}
+
+/** A piece moved (up, across, down, like a player's drag, slowly enough to follow) or turned. */
+function autoMove(a, s, d) {
+  const p = d.piece;
+  if (d.kind === 'turn') {
+    if (!turnPiece(s, p)) return a.pilot.failed();
+    a.pilot.done();
+    game.fx.turns.set(p, performance.now() / 1000);
+    playSound('turn');
+    a.pause = 0.45;
+    return;
+  }
+  if (lockReason(s, p) || pieceAt(s, d.c, d.r) || !canPlace(s, p, d.c, d.r) || !game.L) return a.pilot.failed();
+  a.pilot.done();
+  const { ts, ox, oy } = game.L;
+  const from = [ox + p.c * P * ts, oy + p.r * P * ts];
+  game.drag = { piece: p, id: null, x0: 0, y0: 0, lifted: false, from: [p.c, p.r], dx: 0, dy: 0, px: from[0], py: from[1], slot: [d.c, d.r], ok: true };
+  lift(game.drag);
+  a.slide = { k: 0, from, to: [ox + d.c * P * ts, oy + d.r * P * ts] };
+}
+
+/** No way at all from this layout (the player's moves can do that): a new level, as Ulang, and on. */
+function autoFreshLevel(a) {
+  if (++a.fresh > 3) return autoGiveUp();
+  toast('Susunan ini buntu: tahap baharu dibuat.');
+  restartLevel();
+  game.shown = true;
+  game.auto = { ...a, pilot: autopilot(), busy: false, inputs: null, wait: 0, slide: null, pause: 0.6, guide: null };
+}
+
+function autoGiveUp() {
+  game.auto = null;
+  releaseAll();
+  renderHintButton();
+  toast('Maaf, jalan tak dijumpai. Cuba Ulang atau Langkau.');
+}
+
+/** What the mat should point out now: Tunjuk jalan's current step, or the hint's. */
+function guideNow() {
+  if (game.auto) return game.auto.busy ? null : game.auto.guide;
+  return hintGuide();
+}
+
 // ---------- dragging pieces ----------
 
 /** Keeps a pointer's moves coming to `el` even off it (not every pointer can be captured). */
@@ -434,7 +725,7 @@ function at(e) {
 }
 
 function onPointerDown(e) {
-  if (!game || game.drag || !['running', 'ready'].includes(game.phase) || !game.L) return;
+  if (!game || game.drag || game.auto || game.hintBusy || !['running', 'ready'].includes(game.phase) || !game.L) return;
   const { x, y } = at(e);
   const { ts, ox, oy } = game.L;
   const c = Math.floor((x - ox) / (P * ts));
@@ -556,7 +847,7 @@ function fitCanvas() {
 
 function draw(t, dt) {
   if (!game?.s) return;
-  game.L = drawScene($('#mat').getContext('2d'), view, game.s, game.fx, t / 1000, dt, game.drag);
+  game.L = drawScene($('#mat').getContext('2d'), view, game.s, game.fx, t / 1000, dt, game.drag, guideNow());
 }
 
 /** Sets an element's text only when it changes (renderHud runs every frame). */
@@ -570,11 +861,14 @@ function renderHud() {
   setText($('#game-sub'), `${fmt(game.score)} mata`);
   const moves = game.s?.moves ?? 0;
   const el = $('#moves');
-  const text = `Langkah ${moves}`;
+  const text = game.auto ? 'Tunjuk jalan' : `Langkah ${moves}`;
   if (el.dataset.text !== text) {
     el.dataset.text = text;
-    el.replaceChildren('Langkah ', h('b', null, String(moves)));
+    if (game.auto) el.replaceChildren(h('b', null, 'Tunjuk jalan…'));
+    else el.replaceChildren('Langkah ', h('b', null, String(moves)));
   }
+  const busy = Boolean(game.hintBusy || game.auto);
+  if ($('#btn-hint').disabled !== busy) renderHintButton();
   setText($('#clock'), formatTime(game.levelTime));
 }
 
@@ -761,6 +1055,7 @@ function init() {
 
   $('#btn-quit').addEventListener('click', () => (atStake() ? requestLeave() : go('')));
   $('#btn-pause').addEventListener('click', () => (game?.phase === 'running' ? pause() : start()));
+  $('#btn-hint').addEventListener('click', askHint);
   $('#btn-reset').addEventListener('click', () => {
     if (!game || !['running', 'ready'].includes(game.phase)) return;
     restartLevel();
@@ -775,7 +1070,7 @@ function init() {
   mat.addEventListener('pointerdown', onPointerDown);
   mat.addEventListener('pointermove', onPointerMove);
   mat.addEventListener('pointerup', onPointerUp);
-  mat.addEventListener('pointercancel', () => dropDrag(false));
+  mat.addEventListener('pointercancel', () => game?.auto || dropDrag(false));
   // Capture lost mid-drag (the page hidden, a system gesture): the piece goes back, as on cancel.
   mat.addEventListener('lostpointercapture', (e) => { if (game?.drag?.id === e.pointerId) dropDrag(false); });
   mat.addEventListener('contextmenu', (e) => e.preventDefault());

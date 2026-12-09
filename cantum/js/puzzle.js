@@ -657,13 +657,17 @@ export const levelX = (n) => 1 + Math.max(0, n) / 4;
  * Points for level n (0-based): 400 for reaching the door, up to 300 for speed (−4 a second) and
  * up to 300 for few moves (−15 a move: the layout is shuffled afresh, so there's no fixed par to
  * beat), all × levelX(n). Later levels are bigger and harder, so worth more: playing level 1 over
- * and over isn't the way up the board.
+ * and over isn't the way up the board. Then × 0.85 for each hint (Petunjuk) taken on it, as in
+ * Sudoku. (A level done by Tunjuk jalan earns nothing: main.js.)
  */
-export function levelPoints(seconds, moves, n = 0) {
+export function levelPoints(seconds, moves, n = 0, hints = 0) {
   const speed = Math.max(0, Math.round(300 - 4 * seconds));
   const tidy = Math.max(0, 300 - 15 * moves);
-  return Math.round((400 + speed + tidy) * levelX(n));
+  return Math.round((400 + speed + tidy) * levelX(n) * HINT_COST ** hints);
 }
+
+/** What's left of a level's points after each hint. */
+export const HINT_COST = 0.85;
 
 /** The most one level can earn (at once, no moves); a whole run of 9: 18,000. */
 export const MAX_LEVEL = (n) => levelPoints(0, 0, n);
@@ -677,7 +681,8 @@ export const BOARD_LIMITS = { maxPoints: 20000, maxPerSec: 500 };
  * turns of a piece that fits every way round where it lies) away from the layout in the level,
  * which is solvable. Every one of those moves can be undone from the start, with the student
  * standing at S (pieces near S and pinned ones never move), so the shuffle always has a
- * solution. Also returns the moves that undo it, for the tests.
+ * solution. Also returns the moves that undo it, for the tests, and `goal`: where each piece
+ * was before the shuffle ({ id: [c, r, rot] }), which the hints (plan.js) steer towards.
  */
 export function shuffleLevel(level, rand = Math.random, steps = 60) {
   const s = createState(level);
@@ -734,5 +739,6 @@ export function shuffleLevel(level, rand = Math.random, steps = 60) {
       return { ...p, slot: [q.c, q.r], rot: q.rot };
     }),
     undo,
+    goal: Object.fromEntries(level.pieces.map((p) => [p.id, [p.slot[0], p.slot[1], p.rot || 0]])),
   };
 }
