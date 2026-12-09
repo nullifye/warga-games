@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDuration, recordRound, topCampuses, topPlayers } from '../shared/leaderboard.js';
+import { formatDuration, openDaily, recordRound, topCampuses, topPlayers } from '../shared/leaderboard.js';
 import { SUPABASE_URL } from '../shared/config.js';
 
 function fakeFetch(reply = []) {
@@ -51,6 +51,27 @@ test('recordRound sends a round id and a chain only when given, and falls back o
   await recordRound({ game: 'simulasi-hidup', profile, points: 5000, seconds: 300, roundId, chainId }, old);
   assert.equal(bodies.length, 2);
   assert.ok(!('p_round_id' in bodies[1]));
+});
+
+test('openDaily opens the day\'s round, and never stands in the way of playing', async () => {
+  const roundId = '44444444-4444-4444-8444-444444444444';
+  const f = fakeFetch(null);
+  assert.equal(await openDaily({ game: 'syif-noc', profile, date: '2026-12-09', roundId }, f), 'open');
+  assert.equal(f.calls[0].name, 'arked_open_daily');
+  assert.deepEqual(f.calls[0].body, {
+    p_player_id: profile.playerId, p_game: 'syif-noc', p_play_date: '2026-12-09', p_round_id: roundId,
+    p_nickname: 'Siti', p_user_type: 'pelajar', p_campus: 'UiTM Arau',
+  });
+  const failing = (status, code) => async () => ({ ok: false, status, json: async () => ({ code, message: 'x' }) });
+  // Played already today (on another phone): taken.
+  assert.equal(await openDaily({ game: 'syif-noc', profile, roundId }, failing(409, '23505')), 'taken');
+  // A hub without arked_open_daily, or any other trouble: play on.
+  assert.equal(await openDaily({ game: 'syif-noc', profile, roundId }, failing(404, 'PGRST202')), 'skip');
+  assert.equal(await openDaily({ game: 'syif-noc', profile, roundId }, async () => { throw new Error('offline'); }), 'skip');
+  assert.equal(await openDaily({ game: 'syif-noc', profile: null, roundId }, f), 'skip');
+  // A slow hub isn't waited for.
+  const slow = () => new Promise(() => {});
+  assert.equal(await openDaily({ game: 'syif-noc', profile, roundId, waitMs: 20 }, slow), 'skip');
 });
 
 test('boards: one day, all time, campuses', async () => {

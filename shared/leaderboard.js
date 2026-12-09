@@ -70,6 +70,38 @@ export function recordRound({ game, profile, points, seconds, daily = false, dat
 }
 
 /**
+ * Opens today's daily challenge round as it starts, before the game shows it (arked_open_daily):
+ * a row of 0 points that recordRound fills in later, sent with the same `roundId`. The day's one
+ * try is then taken from the first look, so a round seen on one phone can't be played again on
+ * another. Resolves to 'open'; 'taken' (code 23505: today's round was already played, on another
+ * phone or before the phone's data was cleared); or 'skip' when it can't be asked (no boards, no
+ * connection, a hub without arked_open_daily, any other error), and the game plays on as before.
+ * Never waits more than `waitMs`.
+ */
+export async function openDaily({ game, profile, date = null, roundId, waitMs = 4000 }, fetchImpl) {
+  if (!boardsConfigured() || !profile || !roundId) return 'skip';
+  const ask = rpc('arked_open_daily', {
+    p_player_id: profile.playerId,
+    p_game: game,
+    p_play_date: date,
+    p_round_id: roundId,
+    p_nickname: profile.nickname,
+    p_user_type: profile.userType,
+    p_campus: profile.campus,
+  }, fetchImpl).then(() => 'open', (err) => {
+    if (err?.code === '42501') markBanned();
+    return err?.code === '23505' ? 'taken' : 'skip';
+  });
+  let timer;
+  const late = new Promise((resolve) => { timer = setTimeout(() => resolve('skip'), waitMs); });
+  try {
+    return await Promise.race([ask, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Players by total points for `game` (null = every game): one day (`date`, YYYY-MM-DD) or all
  * time (null). Top 50 plus the caller's own row. Rows: { rank, nickname, user_type, campus,
  * total_points, total_seconds, plays, is_me }.

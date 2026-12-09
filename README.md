@@ -28,6 +28,7 @@ AppsWarga app (hub repo: `nullifye/arcade`). Static site on GitHub Pages, no bui
 | Teka Negara (name the country lit up on a 3D globe) | [`teka-negara/`](teka-negara/) | https://nullifye.github.io/warga-games/teka-negara/ |
 | Huffaz Cilik (revise Juz 'Amma by heart: written and oral tests with a 3D ustaz or ustazah) | [`huffaz-cilik/`](huffaz-cilik/) | https://nullifye.github.io/warga-games/huffaz-cilik/ |
 | Hikayat Warga (a life sim, year by year; the longest family legacy scores most) | [`simulasi-hidup/`](simulasi-hidup/) | https://nullifye.github.io/warga-games/simulasi-hidup/ |
+| Syif NOC (a network engineer's shift: subnet, firewall, IOS config and cabling tickets) | [`syif-noc/`](syif-noc/) | https://nullifye.github.io/warga-games/syif-noc/ |
 | Guru Vokal (fly a bird with your voice: 15 levels, 5 stages) | [`guru-vokal/`](guru-vokal/) | https://nullifye.github.io/warga-games/guru-vokal/ |
 | Cantum (puzzle platformer: join torn map pieces, walk to the lecture hall) | [`cantum/`](cantum/) | https://nullifye.github.io/warga-games/cantum/ |
 
@@ -137,6 +138,7 @@ The hub's `supabase/arked.sql` explains each limit; keep it in step with any sco
 | Teka Negara | 300,000 | 2,500 |
 | Huffaz Cilik | 1,650 | 200 |
 | Hikayat Warga | 30,000 | 1,000 |
+| Syif NOC | 2,160 | 150 |
 | Guru Vokal | 1,600 | 30 |
 | Cantum | 20,000 | 500 |
 
@@ -1702,6 +1704,80 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   every list (unique ids, its fields, that it runs, and that each `h.<name>` it calls exists),
   so a new one is tested without a new test.
 
+## Syif NOC
+
+- A shift on the campus network desk: **12 tickets**, one at a time, each a question with four
+  choices (tap, or 1–4) or DENY / PERMIT (← →). **Subnet** tickets (`js/subnet.js`): the network,
+  broadcast, first or last host of an address, the hosts in a subnet, a mask or wildcard mask,
+  whether two hosts share a subnet, the smallest subnet for N hosts, and how many /q fit in a /p.
+  **Firewall** tickets (`js/firewall.js`): an access list read from the top, the first line that
+  matches deciding and the implicit `deny ip any any` at the end; is the packet permitted, or (Susah,
+  half the time) which line decides it. **Konfigurasi** tickets (`js/config.js`, Cisco IOS style):
+  *Pilih arahan* (the commands for a task: an interface address, a default or static route, an
+  access VLAN, a VLAN added to a trunk, an ACL on an interface, OSPF `network` with its wildcard),
+  *Cari kesilapan* (a numbered running-config and a symptom: which line is at fault — a
+  `shutdown`, a gateway outside the hosts' subnet, a default route to a next hop on no connected
+  network, the wrong access VLAN, a VLAN missing from a trunk) and *Ramal show* (`show ip interface
+  brief` status or address, `show vlan brief` for a port, where `show ip route` sends a packet by
+  longest prefix). Wrong commands either don't parse on IOS (`/24` for a mask, a wildcard for a
+  mask, a host address with a network mask) or plainly do something else ("out" for "in", the
+  wrong VLAN, `allowed vlan` without `add`); nothing some IOS versions accept is marked wrong.
+  **Pasang** tickets (`js/pasang.js`): the cable for a pair of devices (the textbook rule, "no
+  Auto-MDIX" on the ticket), copper or multimode or single-mode fibre for a distance (kept clear of
+  the 100 m and 550 m edges; single-mode up to 10 km, as 1000BASE-LX10 reaches), how many 24- or
+  48-port switches a lab needs with an uplink each, and how many devices a PoE budget powers,
+  counted at the switch port (PoE 15.4 W, PoE+ 30 W, class 2 7 W; the watts reaching the device
+  are a wrong choice). **Pasang kabel** tickets have no choices: a small lab is
+  drawn on the ticket, the player picks a cable (straight-through, crossover, rollover), taps one
+  port then another (a port with a cable takes it off) and presses **Semak**, which marks each cable
+  asked for ✓ or ✗ without giving the answer away. Three checks at most; each failed one costs a
+  quarter of the points, and the third closes the ticket and draws the right wiring. Mudah: 2
+  cables to named ports. Sederhana: 3, the PC into its VLAN's ports as the config's comments say.
+  Susah: 5, the VLANs named apart from the ports, a crossover from switch to switch and the console.
+- Levels: **Mudah** (/24–/30; lists of 3 lines with no subnets), **Sederhana** (/16–/30; 4 lines
+  with /16 and /24 source subnets), **Susah** (/8–/30, wildcard masks and counting subnets; 5 lines,
+  inner blocks off the octet, a specific line above a broader one of the other action, so the
+  order decides). A list's subnets are always written as IOS takes them, with a wildcard mask
+  (`/24` doesn't parse in an ACL, as the config tickets teach). Konfigurasi and Pasang grow the same way (Mudah: addresses, default route,
+  access VLAN, cables and media; Susah: static routes, trunks, ACLs, OSPF, PoE). **Jenis tiket**:
+  Campur (3 of each type, shuffled), Subnet, Firewall, Konfigurasi or Pasang.
+- Every ticket is made in code from a seed, so **Cabaran Harian** (Sederhana, Campur, one try a
+  day, saved at every answer, a try cut off by closing the app still counts) gives everyone the
+  same shift. It is opened on the board as it starts (`openDaily` in `shared/leaderboard.js`, hub
+  `arked_open_daily`: a 0-point row its score fills in, by its round id), so the day's one try is
+  taken from the first look: a shift seen on one phone and closed can't be played again on
+  another (that phone is told it was played and sent to the board). With no connection, or a hub
+  without `arked_open_daily`, it plays on after at most 4 s as before. Wrong choices are the usual
+  slips: the next or previous block, a prefix one off, the host itself, forgetting the 2 reserved
+  addresses, the mask for the wildcard. A subnet sits at least 3 subnets in from the ends of its
+  private range (when it has room: /11 and longer), so no near miss or other host falls outside
+  the private ranges and gives the answer away. A firewall packet is
+  picked from 40 candidates to land on a drawn outcome with as many near misses above it as can be
+  found (lines that fail on one test only), and every list has at least one permit.
+- A wrong answer shows why (the block size and range, the list read line by line, or the config
+  line at fault, with the deciding line lit) and waits for **Tiket seterusnya**; the result lists every wrong ticket with its
+  reason, and accuracy by type.
+- Points: the level's 10, 20 or 40 a right answer, +50% within its fast time (Mudah 8 s subnet / 6 s
+  firewall, 14 / 20 / 26 s for a config ticket, 8 / 12 / 16 s for an installation one, 8 s a cable
+  for a wiring ticket; less and less, none from twice that; the bar over the
+  ticket drains with it), times the streak (×2 from 3 right in a row, ×3 from 6). Choices open
+  0.6 s after a ticket shows and a right answer shows for 0.6 s, so a ticket takes at least 1.2 s:
+  at most 180 a ticket, 150 a second, and 1,740 a shift, as the streak builds (`MAX_POINTS`,
+  `MAX_PER_SECOND` in `js/rules.js`, checked by the tests; the hub allows 1,800 and 150). A
+  shift's time is rounded up. Each shift is sent with its own round id.
+- Fair play: Cara Bermain and the question before leaving Cabaran Harian stop the ticket's clock
+  and hide the ticket and its choices until they close (opened in the first 0.6 s, the clock
+  starts once they close), so a pause is no time to work a ticket out. Leaving part-way
+  records the shift if it has points (Cabaran Harian asks first, and always counts).
+- Rules in `syif-noc/js/rules.js`, `subnet.js`, `firewall.js`, `config.js` and `pasang.js`,
+  unit-tested (`syif-noc/tests/`: worked examples, and thousands of generated tickets checked
+  again independently: the subnet maths, the ACL's first match, configs read back from their own
+  text, one right answer among distinct choices, wiring read back against its config and the cable
+  rule). Synthesised sounds (`js/sound.js`). The choices
+  answer on the finger's lift, not as it lands (no `data-press`): a long ticket scrolls. The
+  wiring ports are SVG, outside `shared/touch-buttons.js`, so they do the same themselves: a tap
+  counts on the lift, and the click after it (which would land on the redrawn port) is swallowed.
+- Next in the plan: a "living campus" mode that reuses these engines on one network that grows.
 ## Guru Vokal
 
 - Fly a bird through gaps with your voice alone: sing or hum higher and it climbs, lower and it
