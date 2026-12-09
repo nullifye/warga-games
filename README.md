@@ -29,6 +29,7 @@ AppsWarga app (hub repo: `nullifye/arcade`). Static site on GitHub Pages, no bui
 | Huffaz Cilik (revise Juz 'Amma by heart: written and oral tests with a 3D ustaz or ustazah) | [`huffaz-cilik/`](huffaz-cilik/) | https://nullifye.github.io/warga-games/huffaz-cilik/ |
 | Hikayat Warga (a life sim, year by year; the longest family legacy scores most) | [`simulasi-hidup/`](simulasi-hidup/) | https://nullifye.github.io/warga-games/simulasi-hidup/ |
 | Guru Vokal (fly a bird with your voice: 15 levels, 5 stages) | [`guru-vokal/`](guru-vokal/) | https://nullifye.github.io/warga-games/guru-vokal/ |
+| Cantum (puzzle platformer: join torn map pieces, walk to the lecture hall) | [`cantum/`](cantum/) | https://nullifye.github.io/warga-games/cantum/ |
 
 The site root redirects to the hub. Each game shows its version at the bottom of its home
 screen (tap it for a fresh reload); bump it when the game changes.
@@ -137,6 +138,7 @@ The hub's `supabase/arked.sql` explains each limit; keep it in step with any sco
 | Huffaz Cilik | 1,650 | 200 |
 | Hikayat Warga | 30,000 | 1,000 |
 | Guru Vokal | 1,600 | 30 |
+| Cantum | 20,000 | 500 |
 
 ## Teka Kata
 
@@ -1762,3 +1764,79 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   microphone doesn't mistake them for the player; the short sparkle for a note pauses listening
   for 0.18 s. Earphones help. `?debug` exposes `window.__gv` and never records a round;
   `?debug=auto` lets a made-up singer play.
+
+## Cantum
+
+- A puzzle platformer. Each level is a campus map torn into square pieces on a cutting mat, on a
+  grid of slots. Drag a piece to another slot: a **tab** must meet a **socket** in the same place
+  along the edge (or an empty slot), never a flat edge or another tab. Where a tab meets a socket
+  the openings on that edge become a way through; elsewhere they are wall. Tap a piece to turn
+  it a quarter turn clockwise (one move; the start and door rooms never turn). Nothing on screen
+  says why a piece won't go somewhere: working that out is the puzzle.
+- The student walks, jumps (two tiles up, three across) and falls through the joined pieces in
+  real time, to the Dewan Kuliah door, which may need the **kad matrik** first. One-way planks
+  are stood on from above (↓ drops through); spikes send the student back to the start, and so
+  does a knock from a swinging lamp or a touch from the **hantu**, a ghost that dozes for two
+  seconds after each start and then floats after the student through the map's open space only:
+  around its room, and into the next room only where the pieces are joined (a closed opening or
+  gate stops it). Shut off from the student, it presses against the nearest wall. It belongs to
+  its piece, so moving or turning that piece carries it along. Sent back to the start while a
+  piece is being dragged, the piece goes back down first, so S and the ghosts are always on
+  the mat. Fans blow the
+  student up their column of air; a switch opens the level's gates. The piece the student is in
+  (or right next to) can't be moved, and neither can a pinned one.
+- Every level is **made up afresh** each time it opens, and again on Ulang (`cantum/js/generate.js`):
+  a random board (3×3 at the start of a run, up to 5×5 by level 9), a random route of rooms from
+  the student's start to the Dewan Kuliah door built from the rooms in `cantum/js/levels.js` and
+  their mirror images (each room's exit openings meeting the next room's entry exactly), random
+  tabs, sockets and flats on every edge, hazards on the route (lamps, spikes, fans, a gate whose
+  switch is put somewhere reachable before it), maybe the kad matrik on the way, maybe the hantu,
+  and decoy rooms to about 80% of the board. Routes, hazards, the card and the hantu all get
+  longer and more likely through a run. The finished route is checked with the student's reach
+  (`cantum/js/reach.js`, a cautious tile model of the jumps) before it's used.
+- Then `shuffleLevel` (puzzle.js) scrambles it with 60 random legal moves and quarter turns,
+  never touching the pieces around S. Each of those moves can be undone by the player standing at
+  S, so every shuffle has a solution. A scramble that leaves the way already open (up to half of
+  them on the small boards) is thrown away and another made (`playLevel`, `solvedAsIs` in
+  generate.js): there would be no puzzle, and a free door to farm. `levels.test.mjs` generates levels across a run by seed and
+  checks each is well formed and walkable (by `cantum/tests/solver.mjs`), undoes shuffles move by
+  move, and replays the real physics to the door in one level of each stage.
+- Music, composed in code (`cantum/js/sound.js`, no audio files, nothing borrowed or licensed):
+  an original, hopeful ballad at 76 bpm in D major, picked guitar-like chords on a plain
+  four-chord loop with a soft piano melody made up as it plays. It builds a layer at a time (bass,
+  melody, a warm swell) and falls back to just the picking, round and round. It starts at the
+  first tap, fades out when the tab is hidden, and has its own Muzik switch beside Bunyi.
+- **Petunjuk** (beside Ulang): the next thing to do, shown on the mat: the piece to move glows,
+  its slot is dashed in gold with an arrow (or a curved arrow for a turn), and a bouncing arrow
+  shows where to walk first if the student is locking that piece, or the switch or card to get
+  first. It lasts until a piece moves; tapping again while it shows just repeats its words.
+  Each hint that shows a piece to move costs the level's points × 0.85 (as in Sudoku), and its
+  first words say so; one with the way already open (just walk, maybe by the card or switch)
+  is free. While a hint is being worked out the level holds still, clock and all, and the mat
+  can't be touched, so a slow phone costs no time. A layout the player has made with no way
+  left at all (a piece turned or moved where it can't come back from) gets no hint and no
+  charge, only "tekan Ulang". Ulang deals a level clean of hints and of Tunjuk jalan (they
+  told nothing about it); its time and moves still carry on.
+- **Tunjuk jalan (0 mata)** (on the Rehat card): the level done for the player, pieces sliding
+  and turning, the student walking and jumping with the real physics. The level then earns
+  nothing and counts as skipped, as Langkau; a dead-end layout is dealt afresh first, as Ulang.
+- Both come from `cantum/js/plan.js`. `planMoves` is a weighted best-first search over layouts,
+  steered towards the layout before the shuffle (`goal`, kept by `shuffleLevel`) and stopping at
+  the first where the student's reach (reach.js) gets to the door; it runs in a module worker
+  (`plan-worker.js`, on the page where there is none), a few ms on most levels and about 1.5 s
+  at worst on a laptop. Walking follows reach.js's `route`, a hop at a time, each hop a short
+  search over the real `step()` from the game's own state (lamps, ghost and all), so playing
+  its inputs back does just what the search saw; it never stops under a swinging lamp.
+  `cantum/tests/plan.test.mjs` plays dealt levels of every stage to the door this way.
+- Score per level: 400 for reaching the door, up to 300 for speed (−4 a second) and up to 300
+  for few moves (−15 a move; levels are random, so there is no fixed par), × the level's worth
+  (`levelX`: ×1 at level 1, a quarter more each level, ×3 at level 9; shown on the level's
+  card), × 0.85 for each hint, so a whole run earns at most 18,000 and replaying level 1 isn't the way up the board.
+  Ulang deals a whole new level (time and moves carry on); Langkau skips a level for 0 points.
+  Leaving a run with points records it, its time rounded up.
+- Score limits: 18,000 a run: **20,000**. The fastest each level can be walked (a search over
+  the real physics, the way already open) is about 2.3 s at levels 1–2, 3.8 s at 3, 5.1–5.4 s at
+  4–5, 6–7 s at 6–8 and 8.7 s at 9; levels need at least one move now, so a run's best is about 440 a second
+  (levels 1 and 2 in under 5 s): **500**.
+- Rules in `cantum/js/puzzle.js`, drawing in `scene.js`. `?tahap=N` on localhost starts at
+  level N (not recorded).

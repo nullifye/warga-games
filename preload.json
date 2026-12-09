@@ -640,6 +640,35 @@
       "shared/reload.js",
       "shared/touch-buttons.js",
       "shared/icons.js"
+    ],
+    "cantum": [
+      "cantum/",
+      "shared/base.css",
+      "cantum/css/cantum.css",
+      "shared/theme-boot.js",
+      "cantum/js/main.js",
+      "cantum/js/puzzle.js",
+      "cantum/js/generate.js",
+      "cantum/js/reach.js",
+      "cantum/js/levels.js",
+      "cantum/js/plan.js",
+      "cantum/js/scene.js",
+      "cantum/js/sound.js",
+      "shared/appswarga.js",
+      "shared/touch-buttons.js",
+      "shared/arked-link.js",
+      "shared/profile.js",
+      "shared/shared-store.js",
+      "shared/profile-options.js",
+      "shared/select.js",
+      "shared/uuid.js",
+      "shared/account.js",
+      "shared/config.js",
+      "shared/leaderboard.js",
+      "shared/board.js",
+      "shared/rng.js",
+      "shared/reload.js",
+      "shared/icons.js"
     ]
   }
 }
