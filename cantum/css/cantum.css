@@ -220,11 +220,12 @@ body[data-screen='game'] {
 }
 
 /* Langkah on the left, the clock on the right, Ulang and Petunjuk in the middle under the
-   title: equal side columns keep the middle centred whatever the sides' widths. */
+   title: equal side columns keep the middle centred whatever the sides' widths, but a side
+   never gets narrower than its chip (no chip wraps onto two lines). */
 .ct-status {
   flex: none;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: 8px;
   margin-top: 8px;
@@ -243,6 +244,11 @@ body[data-screen='game'] {
 .ct-tools {
   display: flex;
   gap: 8px;
+}
+
+.ct-status > span,
+.ct-reset {
+  white-space: nowrap;
 }
 
 .ct-status > span {
@@ -579,9 +585,9 @@ body[data-screen='game'] {
   opacity: 0.55;
 }
 
-/* Langkah, Ulang, Petunjuk and the clock in one row: on a narrow phone the two buttons keep
-   their icons only (their aria-labels still name them). */
-@media (max-width: 380px) {
+/* Langkah, Ulang, Petunjuk and the clock in one row: on a phone the two buttons keep their
+   icons only (their aria-labels still name them); with their words they fit from about 480px. */
+@media (max-width: 480px) {
   .ct-reset span {
     display: none;
   }
