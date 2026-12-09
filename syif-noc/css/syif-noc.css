@@ -148,7 +148,7 @@
 /* A wiring ticket: the lab, drawn; the cables to pick from; the check and what it found. */
 .sn-ticket[data-type='pasang'] .sn-packet { white-space: pre-line; }
 .sn-code[hidden], .sn-wire[hidden] { display: none; }
-.sn-wire-board { display: block; width: 100%; height: auto; margin-top: 10px; border-radius: 10px; background: #07111e; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.sn-wire-board { display: block; width: 100%; height: auto; margin-top: 10px; border-radius: 10px; background: #07111e; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .sn-wire-dev { fill: #1e3a5f; stroke: #38bdf8; stroke-opacity: 0.4; }
 .sn-wire-board text { text-anchor: middle; dominant-baseline: central; pointer-events: none; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; paint-order: stroke; stroke: #07111e; stroke-width: 3px; }
 .sn-wire-name { font-size: 11px; fill: #e2e8f0; stroke: #1e3a5f; }
@@ -182,6 +182,10 @@
 .sn-wire-rows[hidden] { display: none; }
 .sn-wire-rows .ok { color: var(--ok); }
 .sn-wire-rows .bad { color: var(--bad); }
+
+/* Paused (a dialog over the shift): the clock stops, so the ticket isn't left to read behind it. */
+.sn-paused .screen-game .sn-ticket,
+.sn-paused .screen-game .sn-choices { visibility: hidden; }
 
 /* After a wrong answer: why, then on to the next ticket. */
 .sn-result { background: var(--surface); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); display: grid; gap: 10px; }

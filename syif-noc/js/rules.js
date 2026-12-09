@@ -54,11 +54,15 @@ export function pointsFor(level, type, streak, seconds, fast = undefined) {
 
 /**
  * The board's limits. Each ticket shows for at least MIN_TICKET_S (the choices open after a short
- * look, then the answer shows), so a shift scores at most MAX_POINTS and MAX_PER_SECOND a second.
+ * look, then the answer shows), so a ticket scores at most MAX_PER_SECOND a second. MAX_POINTS is
+ * a perfect, instant Susah shift as the streak really builds (×1, ×1, ×2, ×2, ×2, then ×3): 1,740,
+ * not 12 × the ×3 ticket, so the board can turn away a score no shift can reach.
  */
 export const MIN_TICKET_S = 1.2;
-export const MAX_TICKET_POINTS = Math.max(...Object.values(LEVELS).map((l) => l.base)) * 1.5 * 3;
-export const MAX_POINTS = TICKETS * MAX_TICKET_POINTS;
+const TOP_TICKET = Math.max(...Object.values(LEVELS).map((l) => l.base)) * 1.5;
+export const MAX_TICKET_POINTS = TOP_TICKET * 3;
+export const MAX_POINTS = Array.from({ length: TICKETS }, (_, i) => Math.round(TOP_TICKET * multiplier(i + 1)))
+  .reduce((a, b) => a + b, 0);
 export const MAX_PER_SECOND = Math.ceil(MAX_TICKET_POINTS / MIN_TICKET_S);
 
 export const TICKET_TYPES = ['subnet', 'firewall', 'config', 'pasang'];

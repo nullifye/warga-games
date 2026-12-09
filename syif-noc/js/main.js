@@ -217,7 +217,34 @@ function quitRound() {
 
 function askLeaveDaily() {
   const dlg = $('#dlg-leave');
-  if (!dlg.open) dlg.showModal();
+  if (dlg.open) return;
+  pauseTicket();
+  dlg.showModal();
+}
+
+// ---------- a pause ----------
+
+/**
+ * A dialog over a shift (Cara Bermain, or the question before leaving Cabaran Harian) stops the
+ * ticket's clock, and the ticket and its choices are hidden until it closes: a pause is a rest,
+ * not free time to work the ticket out. Opened during the first look (the choices still locked),
+ * the clock starts paused (see showTicket).
+ */
+const isPaused = () => document.body.classList.contains('sn-paused');
+
+function pauseTicket() {
+  document.body.classList.add('sn-paused');
+  const s = session;
+  if (s && !s.locked && !s.pausedAt) s.pausedAt = performance.now();
+}
+
+function resumeTicket() {
+  if (document.querySelector('#dlg-help[open], #dlg-leave[open]')) return;
+  document.body.classList.remove('sn-paused');
+  const s = session;
+  if (!s?.pausedAt) return;
+  s.openedAt += performance.now() - s.pausedAt;
+  s.pausedAt = 0;
 }
 
 function confirmLeaveDaily() {
@@ -265,7 +292,7 @@ function tickBonus() {
   const t = currentTicket(s.r);
   if (!t) return;
   const fast = fastFor(s.r.level, t);
-  const secs = (performance.now() - s.openedAt) / 1000;
+  const secs = ((s.pausedAt || performance.now()) - s.openedAt) / 1000;
   setBonus(Math.min(1, Math.max(0, (2 * fast - secs) / fast)));
 }
 
@@ -341,6 +368,7 @@ async function showTicket() {
   s.locked = false;
   if (wire) renderWire();
   s.openedAt = performance.now();
+  if (isPaused()) s.pausedAt = s.openedAt; // Cara Bermain opened during the first look: the clock waits for it
   clearInterval(s.bonusClock);
   s.bonusClock = setInterval(tickBonus, 100);
 }
@@ -488,9 +516,7 @@ function renderWire() {
     svg('circle', { cx: x, cy: y, r: 20, class: 'sn-wire-hit' }, g);
     svg('rect', { x: x - 9, y: y - 7, width: 18, height: 14, rx: 3, fill: w.pending === id ? '#facc15' : used ? CABLE_COLOUR[used.cable] : '#07111e' }, g);
     svg('text', { x, y: y + (y > 300 ? -17 : 17), class: 'sn-wire-label' }, g).textContent = WIRE_DEVICES[d].ports[p];
-    g.addEventListener('click', () => wireTap(id));
-    g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); wireTap(id); } });
-  }
+  } // taps and keys: initWirePorts
   $('#tk-wire').replaceChildren(board);
   if (focused) $(`#tk-wire [data-port="${focused}"]`)?.focus();
 
@@ -520,6 +546,44 @@ function renderWire() {
   check.addEventListener('click', wireCheck);
   // Closed: the drawing says it all (the right wiring, or the player's own when right).
   $('#sn-choices').replaceChildren(...(w.closed ? [tray] : [tray, hint, rows, check]));
+}
+
+/**
+ * The ports are SVG, not buttons, so shared/touch-buttons.js leaves them alone; this does the same
+ * for them. A finger's tap counts as it lifts (iOS can hold a tap's click back or drop it), and the
+ * browser's own click after it is swallowed: the drawing is redrawn by then, and that click would
+ * land on the new port under the finger and undo the tap. A finger that moves (a scroll) is not a
+ * tap. A mouse, VoiceOver and the keyboard (Enter, Space) still go through click and keydown.
+ */
+function initWirePorts() {
+  const area = $('#tk-wire');
+  const portAt = (e) => e.target.closest?.('[data-port]')?.dataset.port ?? null;
+  let press = null; // { id, pointerId, x, y }
+  let tappedAt = -Infinity;
+  area.addEventListener('pointerdown', (e) => {
+    const id = portAt(e);
+    press = id && e.pointerType !== 'mouse' ? { id, pointerId: e.pointerId, x: e.clientX, y: e.clientY } : null;
+  });
+  area.addEventListener('pointermove', (e) => {
+    if (press?.pointerId === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 12) press = null;
+  });
+  area.addEventListener('pointercancel', () => { press = null; });
+  area.addEventListener('pointerup', (e) => {
+    const p = press;
+    press = null;
+    if (!p || p.pointerId !== e.pointerId || portAt(e) !== p.id) return;
+    tappedAt = performance.now();
+    wireTap(p.id);
+  });
+  area.addEventListener('click', (e) => {
+    const id = portAt(e);
+    if (!id || performance.now() - tappedAt < 800) return;
+    wireTap(id);
+  });
+  area.addEventListener('keydown', (e) => {
+    const id = portAt(e);
+    if (id && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); wireTap(id); }
+  });
 }
 
 /** A port tapped: the first end of a cable, the second, or (a port with a cable) the cable off. */
@@ -568,7 +632,9 @@ const REASON = {
   closed: 'Permainan ditutup sebelum tamat. Cubaan hari ini dikira dengan markah setakat itu.',
 };
 
-const secondsSince = (t) => Math.min(86400, Math.max(1, Math.round((Date.now() - t) / 1000)));
+// Whole seconds, rounded up: rounded down, a fast shift's points a second could look higher than
+// any real shift's and be turned away by the board (MAX_PER_SECOND).
+const secondsSince = (t) => Math.min(86400, Math.max(1, Math.ceil((Date.now() - t) / 1000)));
 
 /** What the result screen and the board need from a shift. */
 function resultOf(r, seconds, reason) {
@@ -715,16 +781,14 @@ function init() {
   initTouchButtons();
   initAppsWarga();
   initProfile();
-  // Cara Bermain from the game bar stops the ticket's bonus clock while it is open.
+  // Cara Bermain from the game bar pauses the ticket (see pauseTicket).
   const help = () => {
-    if (session && !session.locked) session.pausedAt = performance.now();
+    if ($('#dlg-help').open) return;
+    pauseTicket();
     $('#dlg-help').showModal();
   };
-  $('#dlg-help').addEventListener('close', () => {
-    if (!session?.pausedAt) return;
-    session.openedAt += performance.now() - session.pausedAt;
-    session.pausedAt = 0;
-  });
+  for (const dlg of ['#dlg-help', '#dlg-leave']) $(dlg).addEventListener('close', resumeTicket);
+  initWirePorts();
   $('#btn-help').addEventListener('click', help);
   $('#btn-game-help').addEventListener('click', help);
   $('#help-close').addEventListener('click', () => $('#dlg-help').close());

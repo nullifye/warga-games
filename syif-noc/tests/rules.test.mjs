@@ -59,10 +59,11 @@ test('a shift ends after its last ticket, and the summary adds up', () => {
 test('the server bound holds: a perfect instant Susah shift stays within MAX_POINTS and the rate', () => {
   const r = newRound({ level: 'susah', type: 'campur', seed: 1 });
   while (!r.over) answer(r, currentTicket(r).answer, 0);
-  assert.ok(r.score <= MAX_POINTS, `${r.score}`);
+  // The bound is exact: a perfect instant shift reaches it, so it turns away only what no shift can score.
+  assert.equal(r.score, MAX_POINTS);
   assert.equal(MAX_TICKET_POINTS, LEVELS.susah.base * 1.5 * 3);
   assert.ok(r.score / (TICKETS * MIN_TICKET_S) <= MAX_PER_SECOND);
-  assert.equal(MAX_POINTS, 2160);
+  assert.equal(MAX_POINTS, 1740);
   assert.equal(MAX_PER_SECOND, 150);
 });
 
