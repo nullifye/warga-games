@@ -63,12 +63,21 @@ export function fourChoices(correct, wrong, more, rng) {
 
 /**
  * An address in a private range big enough for a /p, so the whole subnet stays private:
- * 10/8 for any prefix, 172.16/12 from /12, 192.168/16 from /16.
+ * 10/8 for any prefix, 172.16/12 from /12, 192.168/16 from /16. Where the range has room, the
+ * subnet sits at least MARGIN subnets in from either end, so the near misses among the choices
+ * (a subnet or three before or after, the /p − 1 around it) and the other host of a "same subnet?"
+ * ticket stay private too: an address outside the private ranges would give the answer away.
+ * Only a /8 to /10 can't have that (10/8 is the one range it fits).
  */
+const MARGIN = 3;
 function privateBase(rng, p) {
-  const ranges = [['10.0.0.0', 8], ...(p >= 12 ? [['172.16.0.0', 12]] : []), ...(p >= 16 ? [['192.168.0.0', 16]] : [])];
-  const [start, size] = pick(rng, ranges);
-  return (ipToInt(start) + int(rng, 0, 2 ** (32 - size) - 1)) >>> 0;
+  const ranges = [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16]].filter(([, size]) => p >= size);
+  const roomy = ranges.filter(([, size]) => 2 ** (p - size) >= 2 * MARGIN + 2);
+  const [start, size] = pick(rng, roomy.length ? roomy : ranges);
+  const subnets = 2 ** (p - size);
+  const margin = roomy.length ? MARGIN : 0;
+  const at = int(rng, margin, subnets - 1 - margin);
+  return (ipToInt(start) + at * blockOf(p) + int(rng, 0, blockOf(p) - 1)) >>> 0;
 }
 
 /** A host inside a random /p: never its network or broadcast address. */

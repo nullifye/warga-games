@@ -1724,8 +1724,10 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   wrong VLAN, `allowed vlan` without `add`); nothing some IOS versions accept is marked wrong.
   **Pasang** tickets (`js/pasang.js`): the cable for a pair of devices (the textbook rule, "no
   Auto-MDIX" on the ticket), copper or multimode or single-mode fibre for a distance (kept clear of
-  the 100 m and 550 m edges), how many 24- or 48-port switches a lab needs with an uplink each, and
-  how many devices a PoE budget powers. **Pasang kabel** tickets have no choices: a small lab is
+  the 100 m and 550 m edges; single-mode up to 10 km, as 1000BASE-LX10 reaches), how many 24- or
+  48-port switches a lab needs with an uplink each, and how many devices a PoE budget powers,
+  counted at the switch port (PoE 15.4 W, PoE+ 30 W, class 2 7 W; the watts reaching the device
+  are a wrong choice). **Pasang kabel** tickets have no choices: a small lab is
   drawn on the ticket, the player picks a cable (straight-through, crossover, rollover), taps one
   port then another (a port with a cable takes it off) and presses **Semak**, which marks each cable
   asked for ✓ or ✗ without giving the answer away. Three checks at most; each failed one costs a
@@ -1733,15 +1735,23 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   cables to named ports. Sederhana: 3, the PC into its VLAN's ports as the config's comments say.
   Susah: 5, the VLANs named apart from the ports, a crossover from switch to switch and the console.
 - Levels: **Mudah** (/24–/30; lists of 3 lines with no subnets), **Sederhana** (/16–/30; 4 lines
-  with source subnets), **Susah** (/8–/30, wildcard masks and counting subnets; 5 lines written
-  with wildcard masks as on a router, a specific line above a broader one of the other action, so
-  the order decides). Konfigurasi and Pasang grow the same way (Mudah: addresses, default route,
+  with /16 and /24 source subnets), **Susah** (/8–/30, wildcard masks and counting subnets; 5 lines,
+  inner blocks off the octet, a specific line above a broader one of the other action, so the
+  order decides). A list's subnets are always written as IOS takes them, with a wildcard mask
+  (`/24` doesn't parse in an ACL, as the config tickets teach). Konfigurasi and Pasang grow the same way (Mudah: addresses, default route,
   access VLAN, cables and media; Susah: static routes, trunks, ACLs, OSPF, PoE). **Jenis tiket**:
   Campur (3 of each type, shuffled), Subnet, Firewall, Konfigurasi or Pasang.
 - Every ticket is made in code from a seed, so **Cabaran Harian** (Sederhana, Campur, one try a
   day, saved at every answer, a try cut off by closing the app still counts) gives everyone the
-  same shift. Wrong choices are the usual slips: the next or previous block, a prefix one off, the
-  host itself, forgetting the 2 reserved addresses, the mask for the wildcard. A firewall packet is
+  same shift. It is opened on the board as it starts (`openDaily` in `shared/leaderboard.js`, hub
+  `arked_open_daily`: a 0-point row its score fills in, by its round id), so the day's one try is
+  taken from the first look: a shift seen on one phone and closed can't be played again on
+  another (that phone is told it was played and sent to the board). With no connection, or a hub
+  without `arked_open_daily`, it plays on after at most 4 s as before. Wrong choices are the usual
+  slips: the next or previous block, a prefix one off, the host itself, forgetting the 2 reserved
+  addresses, the mask for the wildcard. A subnet sits at least 3 subnets in from the ends of its
+  private range (when it has room: /11 and longer), so no near miss or other host falls outside
+  the private ranges and gives the answer away. A firewall packet is
   picked from 40 candidates to land on a drawn outcome with as many near misses above it as can be
   found (lines that fail on one test only), and every list has at least one permit.
 - A wrong answer shows why (the block size and range, the list read line by line, or the config
@@ -1752,15 +1762,21 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   for a wiring ticket; less and less, none from twice that; the bar over the
   ticket drains with it), times the streak (×2 from 3 right in a row, ×3 from 6). Choices open
   0.6 s after a ticket shows and a right answer shows for 0.6 s, so a ticket takes at least 1.2 s:
-  at most 180 a ticket, 2,160 a shift and 150 a second (`MAX_POINTS`, `MAX_PER_SECOND` in
-  `js/rules.js`, checked by the tests). Each shift is sent with its own round id. Leaving part-way
+  at most 180 a ticket, 150 a second, and 1,740 a shift, as the streak builds (`MAX_POINTS`,
+  `MAX_PER_SECOND` in `js/rules.js`, checked by the tests; the hub allows 1,800 and 150). A
+  shift's time is rounded up. Each shift is sent with its own round id.
+- Fair play: Cara Bermain and the question before leaving Cabaran Harian stop the ticket's clock
+  and hide the ticket and its choices until they close (opened in the first 0.6 s, the clock
+  starts once they close), so a pause is no time to work a ticket out. Leaving part-way
   records the shift if it has points (Cabaran Harian asks first, and always counts).
 - Rules in `syif-noc/js/rules.js`, `subnet.js`, `firewall.js`, `config.js` and `pasang.js`,
   unit-tested (`syif-noc/tests/`: worked examples, and thousands of generated tickets checked
   again independently: the subnet maths, the ACL's first match, configs read back from their own
   text, one right answer among distinct choices, wiring read back against its config and the cable
   rule). Synthesised sounds (`js/sound.js`). The choices
-  answer on the finger's lift, not as it lands (no `data-press`): a long ticket scrolls.
+  answer on the finger's lift, not as it lands (no `data-press`): a long ticket scrolls. The
+  wiring ports are SVG, outside `shared/touch-buttons.js`, so they do the same themselves: a tap
+  counts on the lift, and the click after it (which would land on the redrawn port) is swallowed.
 - Next in the plan: a "living campus" mode that reuses these engines on one network that grows.
 ## Guru Vokal
 

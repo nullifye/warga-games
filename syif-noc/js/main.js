@@ -124,7 +124,10 @@ function renderHome() {
   renderSettings();
   $('#daily-date').textContent = new Intl.DateTimeFormat('ms-MY', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
   const d = todaysDaily();
-  if (d?.status === 'done') {
+  if (d?.status === 'done' && !d.result) {
+    $('#daily-status').textContent = 'Sudah dimainkan hari ini (pada peranti lain). Cabaran baharu esok!';
+    $('#btn-daily').textContent = 'Papan Markah';
+  } else if (d?.status === 'done') {
     $('#daily-status').textContent = `Selesai: ${number(d.result.points)} mata, ${d.result.accuracy}% tepat. Cabaran baharu esok!`;
     $('#btn-daily').textContent = 'Keputusan';
   } else {
@@ -146,16 +149,48 @@ function recordProgress(daily) {
 
 // ---------- the shift ----------
 
-function startDaily() {
+let opening = false; // today's Cabaran Harian being opened on the board (openDaily)
+
+/**
+ * Cabaran Harian: opened on the board first (lb.openDaily), so the day's one try is taken from the
+ * first look at a ticket, not from when its score is sent; a shift seen here and closed can't be
+ * played again on another phone. Played already (on another phone): to the board instead.
+ */
+async function startDaily() {
   const d = todaysDaily();
   if (d?.status === 'done') {
+    if (!d.result) return go('papan', { replace: true }); // played on another phone
     lastResult = { ...d.result, submit: { status: 'saved' } };
     return go('tamat', { replace: true });
   }
+  if (opening) return;
+  unlockSound(); // while the tap still counts as one (iOS): the wait below loses it
   const date = todayKL();
+  const roundId = d?.roundId ?? uuid();
+  // Kept before asking: closed mid-ask, the next try reopens the same row rather than being turned away.
+  if (!d) storeSet(K.daily, { date, status: 'opening', roundId });
+  opening = true;
+  const btn = $('#btn-daily');
+  btn.disabled = true;
+  btn.textContent = 'Membuka…';
+  const opened = await lb.openDaily({ game: GAME_ID, profile: loadProfile(), date, roundId });
+  opening = false;
+  btn.disabled = false;
+  // Left while it was asked (home or the board is showing now): only the button needs its label back.
+  if (location.hash !== '#/harian' || session) {
+    if (document.body.dataset.screen === 'home') renderHome();
+    return;
+  }
+  if (opened === 'taken') {
+    storeSet(K.daily, { date, status: 'done', result: null });
+    recordProgress({ date, status: 'done' });
+    toast('Cabaran Harian hari ini sudah dimainkan (mungkin pada peranti lain).');
+    return go('', { replace: true });
+  }
   recordProgress({ date, status: 'playing' });
   const r = newRound({ ...DAILY, seed: dailySeed(date), daily: true });
   r.date = date; // the challenge's day, sent with its score
+  r.roundId = roundId; // the row opened on the board, filled in when the shift ends
   startRound(r);
   saveDailyProgress();
 }
@@ -168,14 +203,16 @@ function saveDailyProgress() {
   const s = session;
   if (!s?.r.daily) return;
   // Kept after the last answer too, until finish() marks it done: closing the app then still counts.
-  storeSet(K.daily, { date: s.r.date ?? todayKL(), status: 'playing', result: resultOf(s.r, secondsSince(s.startedAt), s.r.over ? 'all' : 'closed') });
+  storeSet(K.daily, { date: s.r.date ?? todayKL(), status: 'playing', roundId: s.r.roundId,
+    result: resultOf(s.r, secondsSince(s.startedAt), s.r.over ? 'all' : 'closed') });
 }
 
 /** Today's Cabaran Harian still marked as playing on opening: it was cut off, and counts as played. */
 function settleClosedDaily() {
   const d = todaysDaily();
   if (d?.status !== 'playing' || session) return;
-  const result = { ...(d.result ?? resultOf(newRound({ ...DAILY, seed: dailySeed(d.date), daily: true }), 1, 'closed')), date: d.date };
+  const result = { ...(d.result ?? resultOf(newRound({ ...DAILY, seed: dailySeed(d.date), daily: true }), 1, 'closed')),
+    date: d.date, roundId: d.result?.roundId ?? d.roundId ?? null };
   record(result);
   toast('Cabaran Harian yang terhenti tadi telah direkodkan.');
 }
@@ -638,12 +675,14 @@ const secondsSince = (t) => Math.min(86400, Math.max(1, Math.ceil((Date.now() - 
 
 /** What the result screen and the board need from a shift. */
 function resultOf(r, seconds, reason) {
-  return { ...summary(r), points: r.score, seconds, level: r.level, type: r.type, daily: r.daily, date: r.daily ? r.date ?? null : null, reason };
+  return { ...summary(r), points: r.score, seconds, level: r.level, type: r.type, daily: r.daily, date: r.daily ? r.date ?? null : null,
+    roundId: r.roundId ?? null, reason };
 }
 
 /** Keeps a finished shift: stats, today's Cabaran Harian, Arked Warga's progress, the board. */
 function record(result) {
-  lastResult = { ...result, roundId: uuid(), submit: { status: 'pending' } };
+  // A Cabaran Harian keeps the id it was opened with on the board (startDaily), so its score fills that row in.
+  lastResult = { ...result, roundId: result.roundId ?? uuid(), submit: { status: 'pending' } };
   const t = stats();
   t.played++;
   t.best = Math.max(t.best, result.points);

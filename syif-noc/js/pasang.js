@@ -72,14 +72,15 @@ export function mediaFor(metres) {
 
 function mediaTicket(level, rng) {
   const band = pick(rng, ['utp', 'mm', 'sm']);
-  const metres = band === 'utp' ? int(rng, 2, 9) * 10 : band === 'mm' ? int(rng, 15, 45) * 10 : int(rng, 2, 15) * 1000;
+  // Single-mode up to 10 km, the reach of the 1000BASE-LX10 the explanation gives.
+  const metres = band === 'utp' ? int(rng, 2, 9) * 10 : band === 'mm' ? int(rng, 15, 45) * 10 : int(rng, 2, 10) * 1000;
   const where = band === 'utp' ? 'dari bilik server ke makmal di tingkat yang sama'
     : band === 'mm' ? 'antara dua blok bangunan dalam kampus' : 'dari kampus induk ke kampus cawangan';
   const right = mediaFor(metres);
   const why = {
     'UTP Cat6': `${num(metres)} m masih dalam had 100 m bagi UTP, jadi Cat6 sudah memadai dan paling murah.`,
     'Gentian multimode': `${num(metres)} m melebihi 100 m (had UTP) tetapi dalam ratusan meter: multimode (cth. 1000BASE-SX hingga 550 m).`,
-    'Gentian single-mode': `${num(metres)} m ialah jarak kilometer: single-mode (cth. 1000BASE-LX hingga 10 km).`,
+    'Gentian single-mode': `${num(metres)} m ialah jarak kilometer: single-mode (cth. 1000BASE-LX10 hingga 10 km).`,
   }[right];
   return { kind: 'media', prompt: 'Media apa yang paling sesuai untuk pautan berwayar ini?', note: `Pautan ${num(metres)} m, ${where}.`,
     lines: [`[Switch A] ── ${num(metres)} m ── [Switch B]`], choices: MEDIA.slice(), answer: MEDIA.indexOf(right), metres, explain: why };
@@ -100,10 +101,16 @@ function switchesTicket(level, rng) {
     explain: `Setiap switch ada ${ports - 1} port untuk PC (1 untuk uplink). ${pcs} ÷ ${ports - 1} = ${(pcs / (ports - 1)).toFixed(2)}, dibundarkan ke atas: ${right} switch.${naive !== right ? ` (${naive} jika uplink dilupakan.)` : ''}` };
 }
 
+/**
+ * A switch's PoE budget is spent at its ports: each powered port takes its class's full power at
+ * the switch, more than reaches the device (some is lost in the cable). PoE (802.3af, class 3):
+ * 15.4 W at the port, 12.95 W at the device; PoE+ (802.3at, class 4): 30 W and 25.5 W; class 2
+ * (a basic IP phone): 7 W at the port.
+ */
 export const POE = [
-  { name: 'access point (PoE+, 25.5 W)', watts: 25.5 },
-  { name: 'kamera IP (PoE, 15.4 W)', watts: 15.4 },
-  { name: 'telefon IP (7 W)', watts: 7 },
+  { name: 'access point (PoE+)', watts: 30, device: 25.5, std: 'PoE+ (802.3at)' },
+  { name: 'kamera IP (PoE)', watts: 15.4, device: 12.95, std: 'PoE (802.3af)' },
+  { name: 'telefon IP (PoE kelas 2)', watts: 7, device: 6.49, std: 'PoE kelas 2' },
 ];
 export const poeCount = (budget, watts) => Math.floor(budget / watts);
 
@@ -111,11 +118,13 @@ function poeTicket(level, rng) {
   const budget = pick(rng, [370, 390, 740, 480]);
   const dev = pick(rng, POE);
   const right = poeCount(budget, dev.watts);
-  const { choices, answer } = fourChoices(String(right), [String(right + 1), String(Math.round(budget / dev.watts)), String(right - 1), String(Math.ceil(budget / dev.watts) + 1)],
+  // The usual slips: rounding up or to the nearest, and counting the device's watts, not the port's.
+  const { choices, answer } = fourChoices(String(right), [String(poeCount(budget, dev.device)), String(right + 1), String(Math.round(budget / dev.watts)), String(right - 1)],
     () => String(int(rng, Math.max(1, right - 5), right + 5)), rng);
   return { kind: 'poe', prompt: `Switch ini ada bajet PoE ${budget} W. Berapa ${dev.name} paling banyak boleh dikuasakan serentak?`,
-    note: `Bajet ${budget} W · ${dev.watts} W setiap peranti`, lines: [`${budget} W ÷ ${dev.watts} W`], choices, answer, budget, watts: dev.watts,
-    explain: `${budget} ÷ ${dev.watts} = ${(budget / dev.watts).toFixed(2)}. Kuasa tidak boleh melebihi bajet, jadi bundarkan ke bawah: ${right}.` };
+    note: `Bajet ${budget} W · ${dev.std}: ${num(dev.watts)} W di port switch (${num(dev.device)} W sampai ke peranti)`,
+    lines: [`${budget} W ÷ ${num(dev.watts)} W`], choices, answer, budget, watts: dev.watts,
+    explain: `Bajet dikira di port switch: ${dev.std} memperuntukkan ${num(dev.watts)} W setiap port (hanya ${num(dev.device)} W sampai ke peranti; selebihnya hilang dalam kabel). ${budget} ÷ ${num(dev.watts)} = ${(budget / dev.watts).toFixed(2)}. Kuasa tidak boleh melebihi bajet, jadi bundarkan ke bawah: ${right}.` };
 }
 
 // Wiring tickets ("wire"): a small lab drawn on the ticket. The player picks a cable, taps one port

@@ -109,8 +109,24 @@ test('prefixes stay within each level', () => {
   }
 });
 
+const priv = (a) => sameSubnet(a, ip('10.0.0.0'), 8) || sameSubnet(a, ip('172.16.0.0'), 12) || sameSubnet(a, ip('192.168.0.0'), 16);
+
+test('the wrong choices and the other host are private too, so none gives the answer away (/11 and longer)', () => {
+  const ADDRESS = /^\d+\.\d+\.\d+\.\d+$/;
+  for (const [level, L] of Object.entries(SUBNET_LEVELS)) {
+    for (const kind of L.kinds.filter((k) => ['network', 'broadcast', 'first', 'last', 'same'].includes(k))) {
+      const rng = mulberry32(31 + kind.length);
+      for (let i = 0; i < 600; i++) {
+        const t = subnetTicket(kind, level, rng);
+        if (Number(t.detail[0].split('/')[1]) < 11) continue; // a /8 to /10 fills 10/8: its neighbours can't be private
+        const shown = [...t.detail.map((d) => d.split('/')[0]), ...t.choices.filter((c) => ADDRESS.test(c))];
+        for (const a of shown) assert.ok(priv(ip(a)), `${level}/${kind}: ${t.detail} · ${t.choices} (${a})`);
+      }
+    }
+  }
+});
+
 test('every address given is private (RFC 1918), its whole subnet too', () => {
-  const priv = (a) => sameSubnet(a, ip('10.0.0.0'), 8) || sameSubnet(a, ip('172.16.0.0'), 12) || sameSubnet(a, ip('192.168.0.0'), 16);
   for (const [level, L] of Object.entries(SUBNET_LEVELS)) {
     const rng = mulberry32(99);
     for (let i = 0; i < 500; i++) {

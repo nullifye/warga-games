@@ -23,13 +23,15 @@ export const SERVICES = [
 
 /**
  * Per level: lines in the list; whether lines name a source subnet; whether a specific line is
- * set above a broader one of the other action (so the order matters); wildcard masks as on a
- * Cisco router instead of /prefix; and the share of "which line matches?" questions.
+ * set above a broader one of the other action (so the order matters); and the share of "which
+ * line matches?" questions. A source subnet is always written as IOS takes it, with a wildcard
+ * mask (`/24` doesn't parse in an access list, and the config tickets mark it wrong): Sederhana's
+ * are /16 and /24 (0.0.255.255, 0.0.0.255); Susah's inner blocks are off the octet (/25 to /27).
  */
 export const FIREWALL_LEVELS = {
-  mudah: { lines: 3, subnets: false, overlap: false, wildcard: false, whichLine: 0 },
-  sederhana: { lines: 4, subnets: true, overlap: false, wildcard: false, whichLine: 0 },
-  susah: { lines: 5, subnets: true, overlap: true, wildcard: true, whichLine: 0.5 },
+  mudah: { lines: 3, subnets: false, overlap: false, whichLine: 0 },
+  sederhana: { lines: 4, subnets: true, overlap: false, whichLine: 0 },
+  susah: { lines: 5, subnets: true, overlap: true, whichLine: 0.5 },
 };
 
 const int = (rng, lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
@@ -50,12 +52,9 @@ export const decide = (rules, pkt) => {
 };
 
 const lineNo = (i) => (i + 1) * 10;
-const srcText = (src, wildcard) => {
-  if (!src) return 'any';
-  return wildcard ? `${intToIp(src.net)} ${intToIp(wildcardOf(src.p))}` : `${intToIp(src.net)}/${src.p}`;
-};
-export function ruleText(rule, i, wildcard = false) {
-  return `${lineNo(i)} ${rule.action} ${rule.proto} ${srcText(rule.src, wildcard)} any${rule.port != null ? ` eq ${rule.port}` : ''}`;
+const srcText = (src) => (src ? `${intToIp(src.net)} ${intToIp(wildcardOf(src.p))}` : 'any');
+export function ruleText(rule, i) {
+  return `${lineNo(i)} ${rule.action} ${rule.proto} ${srcText(rule.src)} any${rule.port != null ? ` eq ${rule.port}` : ''}`;
 }
 export function packetText(pkt) {
   const svc = SERVICES.find((s) => s.proto === pkt.proto && s.port === pkt.port);
@@ -64,21 +63,21 @@ export function packetText(pkt) {
 }
 
 /** Why line `i` doesn't take the packet, in a few words. */
-function missReason(rule, pkt, wildcard) {
+function missReason(rule, pkt) {
   if (rule.proto !== 'ip' && rule.proto !== pkt.proto) return `protokol ${pkt.proto}, bukan ${rule.proto}`;
   if (rule.src && !sameSubnet(pkt.src, rule.src.net, rule.src.p)) {
     const net = rule.src.net, bc = broadcastOf(net, rule.src.p);
-    return `sumber ${intToIp(pkt.src)} di luar ${srcText(rule.src, wildcard)} (${intToIp(net)} – ${intToIp(bc)})`;
+    return `sumber ${intToIp(pkt.src)} di luar ${srcText(rule.src)} (/${rule.src.p}: ${intToIp(net)} – ${intToIp(bc)})`;
   }
   return `port ${pkt.port ?? 'tiada'}, bukan ${rule.port}`;
 }
 
 /** The ACL read line by line for this packet, as the router would. */
-export function explainPacket(rules, pkt, wildcard = false) {
+export function explainPacket(rules, pkt) {
   const hit = firstMatch(rules, pkt);
   const upTo = hit < 0 ? rules.length : hit;
   const steps = [];
-  for (let i = 0; i < upTo; i++) steps.push(`Baris ${lineNo(i)}: tidak padan (${missReason(rules[i], pkt, wildcard)}).`);
+  for (let i = 0; i < upTo; i++) steps.push(`Baris ${lineNo(i)}: tidak padan (${missReason(rules[i], pkt)}).`);
   steps.push(hit < 0
     ? 'Tiada baris yang padan, jadi paket disekat oleh deny tersirat di hujung ACL.'
     : `Baris ${lineNo(hit)}: padan, jadi ${rules[hit].action.toUpperCase()}. Baris selepasnya tidak dibaca.`);
@@ -189,8 +188,8 @@ export function firewallTicket(level, rng) {
   }
   const pkt = best;
   const hit = firstMatch(rules, pkt);
-  const lines = rules.map((r, i) => ruleText(r, i, L.wildcard));
-  const explain = explainPacket(rules, pkt, L.wildcard);
+  const lines = rules.map((r, i) => ruleText(r, i));
+  const explain = explainPacket(rules, pkt);
   const base = { kind: 'acl', rules, packet: pkt, lines, packetLine: packetText(pkt), explain, decision: decide(rules, pkt), hit };
 
   if (L.whichLine && rng() < L.whichLine) {

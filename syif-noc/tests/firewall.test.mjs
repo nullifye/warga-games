@@ -35,14 +35,17 @@ test('the first matching line decides; nothing matching is the implicit deny', (
   assert.equal(decide(rules, pkt('tcp', '10.1.6.9', 22)), 'permit');
   assert.equal(firstMatch(rules, pkt('tcp', '10.1.6.9', 80)), -1);
   assert.equal(decide(rules, pkt('tcp', '10.1.6.9', 80)), 'deny');
-  assert.match(explainPacket(rules, pkt('tcp', '10.1.6.9', 22)), /Baris 10: tidak padan \(sumber 10\.1\.6\.9 di luar 10\.1\.5\.0\/24.*Baris 20: padan, jadi PERMIT/);
+  assert.match(explainPacket(rules, pkt('tcp', '10.1.6.9', 22)), /Baris 10: tidak padan \(sumber 10\.1\.6\.9 di luar 10\.1\.5\.0 0\.0\.0\.255 \(\/24: 10\.1\.5\.0 – 10\.1\.5\.255\).*Baris 20: padan, jadi PERMIT/);
   assert.match(explainPacket(rules, pkt('tcp', '10.1.6.9', 80)), /deny tersirat/);
 });
 
-test('lines are written as on a router: /prefix, or a wildcard mask at Susah', () => {
+test('lines are written as IOS takes them: a wildcard mask, never /prefix, at every level', () => {
   const r = { action: 'permit', proto: 'tcp', src: { net: ip('172.16.32.0'), p: 20 }, port: 3389 };
-  assert.equal(ruleText(r, 0), '10 permit tcp 172.16.32.0/20 any eq 3389');
-  assert.equal(ruleText(r, 4, true), '50 permit tcp 172.16.32.0 0.0.15.255 any eq 3389');
+  assert.equal(ruleText(r, 4), '50 permit tcp 172.16.32.0 0.0.15.255 any eq 3389');
+  for (const level of Object.keys(FIREWALL_LEVELS)) {
+    const rng = mulberry32(5);
+    for (let i = 0; i < 200; i++) for (const line of firewallTicket(level, rng).lines) assert.ok(!line.includes('/'), `${level}: ${line}`);
+  }
   assert.equal(ruleText({ action: 'deny', proto: 'ip', src: null, port: null }, 1), '20 deny ip any any');
 });
 

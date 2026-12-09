@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mulberry32 } from '../../shared/rng.js';
 import {
-  cableFor, mediaFor, switchesFor, poeCount, pasangTicket, PASANG_LEVELS, CABLES, WIRE_DEVICES, WIRE_CABLES, checkWiring,
+  cableFor, mediaFor, switchesFor, poeCount, POE, pasangTicket, PASANG_LEVELS, CABLES, WIRE_DEVICES, WIRE_CABLES, checkWiring,
 } from '../js/pasang.js';
 
 test('the textbook cable rules (no Auto-MDIX)', () => {
@@ -25,8 +25,15 @@ test('media by distance, and the counts', () => {
   assert.equal(switchesFor(46, 24), 2);
   assert.equal(switchesFor(47, 24), 3); // 24 ports would say 2: the uplinks need a port each
   assert.equal(switchesFor(94, 48), 2);
-  assert.equal(poeCount(370, 25.5), 14);
+  assert.equal(poeCount(370, 30), 12); // PoE+ at the switch port (25.5 W at the device would say 14)
   assert.equal(poeCount(370, 15.4), 24);
+});
+
+test('a PoE budget is counted at the switch port: 15.4 W for PoE, 30 W for PoE+', () => {
+  const at = Object.fromEntries(POE.map((d) => [d.std, d]));
+  assert.equal(at['PoE (802.3af)'].watts, 15.4);
+  assert.equal(at['PoE+ (802.3at)'].watts, 30);
+  for (const d of POE) assert.ok(d.device < d.watts, `${d.name}: the device gets less than the port gives`);
 });
 
 test('every kind at every level: one right answer among distinct choices, matching the rule', () => {
