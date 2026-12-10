@@ -541,7 +541,7 @@ function startRound(opts) {
   mountStage('game');
   $('#game-title').textContent = title;
   $('#qcard').replaceChildren();
-  $('#qask').hidden = true;
+  $('#qworth').hidden = true;
   $('#answers').replaceChildren();
   setFoot(null);
   renderClock(1, null);
@@ -601,6 +601,7 @@ function ask(i, resume = null) {
   if (resume) Object.assign(r.clock, { left: resumeLeft(r.limit, resume.left), away: true, toldAway: true });
   renderSub();
   renderClock(r.clock.left / r.limit, r.clock.left);
+  $('#clock').style.visibility = r.drill ? 'hidden' : '';
   caption(`Soalan ${i + 1} / ${r.questions.length}`);
   setFoot(null);
   renderQuestion(q);
@@ -617,11 +618,11 @@ function ask(i, resume = null) {
   r.phase = 'answer';
   enableAnswers(true);
   teacher.pose('point');
-  const prompt = line(LINES.ask[q.type] ?? [q.ask], { surah: nameOf(q.surah) });
-  bubbles.game.say(prompt).then(() => {
+  // The teacher asks the question itself: it is said once, in the bubble, not again below it.
+  bubbles.game.say(q.ask).then(() => {
     // Already answered (or left) while the teacher spoke: no clock, and no ayah to play.
     if (round !== r || r.i !== i || r.phase !== 'answer') return;
-    startClock();
+    if (!r.drill) startClock(); // a drill through the surah has no clock
     setTimeout(() => { if (round === r && r.i === i && r.phase === 'answer') teacher.pose('idle'); }, 1500);
     if (q.show?.audio) playQuestionAudio(q);
     // Fetch the next question's ayah meanwhile, so it starts at once.
@@ -634,9 +635,21 @@ function ask(i, resume = null) {
 
 // ---------- the question card and its answers ----------
 
-function ayahLine(no, a, { blank = null, hide = false } = {}) {
+function ayahLine(no, a, { blank = null, hide = false, part = null } = {}) {
   const [u] = ayahOf(no, a);
   const p = arabic('p', '', 'hc-q-ayah');
+  if (part) {
+    // A drill's part of a long ayah: the words before it, then its own as dots, '…' if more follow.
+    const w = words(u);
+    const [b, e] = part;
+    if (b) p.append(`${w.slice(0, b).join(' ')} `);
+    const dots = h('span', 'hc-hidden-ayah');
+    dots.append(...w.slice(b, e).map(() => h('i')));
+    p.append(dots);
+    if (e < w.length) p.append(' …');
+    else p.insertAdjacentHTML('beforeend', rosette(a));
+    return p;
+  }
   if (hide) {
     const dots = h('span', 'hc-hidden-ayah');
     dots.append(...words(u).map(() => h('i')));
@@ -685,14 +698,12 @@ function renderQuestion(q) {
   card.classList.remove('in');
   void card.offsetWidth;
   card.classList.add('in');
-  // The question above the card, not in it: the card is the surah's.
-  const ask = $('#qask');
-  ask.hidden = false;
-  ask.replaceChildren(q.ask);
+  // The card holds an ayah (with its surah and number), or isn't there: the question itself is
+  // the teacher's, in the bubble.
   const parts = [];
   if (q.show?.ayah) {
     const [no, a] = q.show.ayah;
-    parts.push(ayahLine(no, a, { blank: q.show.blank ?? null, hide: q.show.hide }));
+    parts.push(ayahLine(no, a, { blank: q.show.blank ?? null, hide: q.show.hide, part: q.show.part }));
     if (q.show.audio) {
       const lb = button('hc-listen', null, () => playQuestionAudio(q));
       lb.id = 'q-listen';
@@ -700,9 +711,11 @@ function renderQuestion(q) {
       parts.push(lb);
     }
   }
-  // Questions on meaning (tafsir) are worth more: say so on the card.
-  if (weightOf(q) > 1) ask.prepend(h('span', 'hc-q-worth', `${isMeaning(q) ? 'Soalan maksud' : 'Soalan menaip'} · ${marksOf(q)} markah`));
-  const where = whereOf(q);
+  // The hard questions are worth more: a small tag says so.
+  const worth = $('#qworth');
+  worth.hidden = weightOf(q) <= 1;
+  worth.textContent = `${isMeaning(q) ? 'Soalan maksud' : 'Soalan menaip'} · ${marksOf(q)} markah`;
+  const where = q.show?.ayah ? whereOf(q) : null;
   if (where) parts.unshift(whereLabel(where));
   card.replaceChildren(...parts);
   const box = $('#answers');
@@ -775,7 +788,7 @@ function choose(i) {
     teacher.gesture('shake');
     const again = line(LINES.cubaLagi);
     sayAloud(again);
-    bubbles.game.say(again);
+    bubbles.game.say(`${again} ${q.ask}`);
     return;
   }
   for (const o of document.querySelectorAll('#answers .hc-opt')) {
@@ -940,18 +953,24 @@ function checkMatch(end = null) {
 
 // Typing: Arabic (a word, or a whole ayah), a surah's name in Rumi, or a number.
 // Laid out as a phone's own: Padam at the end of the third row, and on Arabic a wide space in the
-// middle of the last. Semak is beside Langkau, under the work, not a key. '<' is Padam, '_' the
+// middle of the last. Semak is beside Langkau, under the work; the number pad keeps a SEMAK key
+// too ('+'), where a phone's has its enter. '<' is Padam, '_' the
 // space (Arabic only: Tulis Ayat types a whole ayah). Rumi has the hyphen and the apostrophe of
 // names like Al-Lail and Al-'Asr, and capitals of its own (autoCap): a phone's keyboard isn't
 // there to give them in AppsWarga.
 const KB = {
   ar: ['ضصثقفغعهخحج', 'شسيبلاتنمكط', 'ذءؤرىةوزظد<', 'ئأ_إآ'],
   latin: ['qwertyuiop', "asdfghjkl'", 'zxcvbnm-<'],
-  digits: ['123', '456', '789', '0<'],
+  digits: ['123', '456', '789', '+0<'], // '+': SEMAK, where a phone's number pad has its enter
 };
 let kbReady = false;
 
 function keyButton(k, script) {
+  if (k === '+') {
+    const go = button('key key-wide key-enter', 'SEMAK');
+    go.dataset.key = 'go';
+    return go;
+  }
   if (k === '<') {
     const back = button('key key-wide');
     back.dataset.key = 'back';
@@ -1000,7 +1019,9 @@ function hideKeyboard() {
 
 function renderType(q, box) {
   const wrap = h('div', 'hc-type');
-  const input = h('input');
+  // A whole ayah wraps in a taller box; a word, a name or a number fits a line.
+  const input = h(q.judge === 'ayah' ? 'textarea' : 'input');
+  if (q.judge === 'ayah') input.rows = 1;
   input.id = 'answer';
   input.autocomplete = 'off';
   input.spellcheck = false;
@@ -1010,7 +1031,7 @@ function renderType(q, box) {
     input.classList.add('ar');
     input.lang = 'ar';
     input.dir = 'rtl';
-    input.placeholder = q.judge === 'ayah' ? 'Taip ayat' : 'Taip perkataan';
+    input.placeholder = q.judge === 'ayah' ? `Taip ayat ${q.ayah}` : 'Taip perkataan';
   } else if (q.script === 'digits') {
     input.inputMode = 'numeric';
     input.placeholder = 'Bilangan ayat';
@@ -1041,10 +1062,30 @@ function typeKey(k) {
   if (r?.phase !== 'answer') return;
   const input = $('#answer');
   if (!input) return;
+  if (k === 'go') {
+    goKeyAt = performance.now();
+    return checkTyped();
+  }
   if (k === 'back') input.value = input.value.slice(0, -1);
   else if (k === ' ') { if (input.value && !input.value.endsWith(' ')) input.value += ' '; }
   else input.value += r.questions[r.i]?.script === 'latin' ? autoCap(input.value, k.toLowerCase()) : k;
+  // A whole ayah: the box grows with it, and stays in sight above the keyboard.
+  if (input.tagName === 'TEXTAREA') {
+    input.style.height = 'auto';
+    input.style.height = `${input.scrollHeight + 4}px`;
+  }
+  input.scrollIntoView({ block: 'nearest' });
 }
+
+// The SEMAK key answers as the finger lifts; the keyboard goes, and the phone's click that follows
+// the tap lands on Seterusnya, now where the key was, skipping the answer's feedback. Swallow it.
+let goKeyAt = 0;
+document.addEventListener('click', (e) => {
+  if (!e.isTrusted || performance.now() - goKeyAt > 700 || !e.target.closest?.('#btn-next')) return;
+  goKeyAt = 0;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
 
 function checkTyped(end = null) {
   const r = round;
@@ -1064,7 +1105,7 @@ function checkTyped(end = null) {
     const st = align(exp, tokenize(value)).status;
     const right = st.filter((s) => s === 'ok').length;
     const shown = h('div', 'hc-typed-words');
-    words(ayahOf(q.surah, q.ayah)[0]).forEach((w, i) => shown.append(h('span', st[i] === 'ok' ? 'ok' : 'miss', w)));
+    words(ayahOf(q.surah, q.ayah)[0]).slice(...(q.part ?? [])).forEach((w, i) => shown.append(h('span', st[i] === 'ok' ? 'ok' : 'miss', w)));
     $('#answers').append(shown);
     return finishQuestion({ kind: 'share', right, total: exp.length, ...ended(end), at: input });
   }
@@ -1224,7 +1265,7 @@ function finishQuestion(answer) {
   stopClock();
   const q = r.questions[r.i];
   // Away from the game during the question (leftQuestion): no time bonus.
-  const left = r.clock?.away ? 0 : r.clock?.left ?? 0;
+  const left = r.clock?.away || r.drill ? 0 : r.clock?.left ?? 0;
   const part = partFor(q, answer);
   r.streak = part >= 1 ? r.streak + 1 : 0;
   r.bestStreak = Math.max(r.bestStreak, r.streak);
@@ -1237,8 +1278,9 @@ function finishQuestion(answer) {
   renderCombo(part >= 1);
   if (points) floatPoints(answer.at, points > 0 ? `+${points}` : `−${-points}`, points < 0);
   // Show what was right on the card.
-  if (q.reveal?.ayah && (q.show?.hide || q.type === 'sambung' || q.type === 'sebelum' || q.type === 'dengar' || q.type === 'tulis')) {
+  if (q.reveal?.ayah && (q.show?.hide || q.show?.part || q.type === 'sambung' || q.type === 'sebelum' || q.type === 'dengar' || q.type === 'tulis')) {
     const [no, a] = q.reveal.ayah;
+    if (!$('#q-where')) $('#qcard').append(whereLabel({ no, ayah: a }));
     const shown = $('#qcard .hc-q-ayah');
     // Ayat Sebelum: the answer goes above the ayah shown, in the Mushaf's order.
     if (q.type === 'sebelum' && shown) shown.before(ayahLine(no, a));
@@ -1475,7 +1517,7 @@ function resumeRound(s) {
   mountStage('game');
   $('#game-title').textContent = r.title;
   $('#qcard').replaceChildren();
-  $('#qask').hidden = true;
+  $('#qworth').hidden = true;
   $('#answers').replaceChildren();
   setFoot(null);
   renderClock(1, null);

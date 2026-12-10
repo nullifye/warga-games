@@ -1111,7 +1111,8 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   under it. They start on the first touch (browsers require one) and keep away while the qari
   recites; the murmur never plays while the microphone listens or the teacher speaks aloud.
 - **Ujian Bertulis**: 10 questions on one surah (its card), the surahs due for review, or the
-  whole Juz (the map's **Ujian Juz**). Three levels: **Mudah** (choices, a second try at half
+  whole Juz (the map's **Ujian**: 10 questions at random from all 37 surahs, a new set each
+  time, at the player's level, with the 25% bonus). Three levels: **Mudah** (choices, a second try at half
   marks, ×1.5 time), **Sederhana**, **Mahir** (typed Arabic). Question kinds (`js/bank.js`,
   seeded):
   - Sambung Ayat (M, S): the next ayah, from 4; **Dengar & Sambung** (S, Mh, online only): the
@@ -1127,11 +1128,16 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
     hard for a child starting out.
 - **Latihan Seluruh Surah** (a surah's card): **Isi**, **Susun** or **Tulis**, one question of
   that kind on every ayah, first to last (`makeDrill`; an ayah too short for it is passed over),
-  at the player's level for Isi. Susun takes up to 12 of an ayah's words; Tulis types each ayah
-  whole, the one before it as the cue. Played, paused and recorded as a round; a long surah's
-  drill can earn more than a 10-question round, so the board is sent at most `MAX_POINTS`.
-- The question is written above the surah's card, not on it; the card holds the surah, the ayah
-  and the answer.
+  at the player's level for Isi. No clock (and so no time bonus): a long surah takes its time.
+  An ayah longer than 8 words (`PART_WORDS`) comes in even parts (`partsOf`: 15 words are 8 and
+  7), each its own question: the card shows the words before the part, and the part's as dots;
+  Tulis's first part has the ayah before as its cue. Played, paused and recorded as a round; a
+  long surah's drill can earn more than a 10-question round, so the board is sent at most
+  `MAX_POINTS`.
+- The question is said once, by the teacher, in the bubble (the bank's `ask`), not again under
+  it. The surah's card is there only with an ayah to show (its surah and number on top), so
+  Bilangan Ayat or the first ayah to write have none; a 15-mark question has a small tag over it.
+  A whole ayah is typed into a box that wraps and grows, kept in sight above the keyboard.
 - Each question's card starts with the surah it is on and the ayah shown, in Rumi and Arabic
   (`Surah Al-Fil · Ayat 3 … سورة الفيل`). Not on Teka Surah, whose surah is the answer (`Surah ?`,
   the ayah's number hidden too until answered), nor on questions over several surahs (Urutan
@@ -1143,8 +1149,10 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   phones have one; Rumi and digits use it only on a touch screen. It is Arked Warga's keyboard
   (`shared/keyboard.js`, the look in base.css), laid out as a phone's: Padam ends the third row,
   and the Arabic one's last row has a wide space in the middle (for Tulis Ayat) between the hamza
-  letters; Rumi letters show in capitals; numbers get a 3-by-3 pad. **Semak** is not a key: it
-  sits beside Langkau, above the keyboard. Rumi has the hyphen and the
+  letters; Rumi letters show in capitals; numbers get a 3-by-3 pad with SEMAK at its bottom
+  left. **Semak** also sits beside Langkau, above the keyboard. A key answers as the finger lifts
+  and the keyboard then goes; the phone's click that follows the tap would land on Seterusnya,
+  now under the finger, so it is swallowed. Rumi has the hyphen and the
   apostrophe of surah names, and writes a name with its own capitals (`autoCap` in `rules.js`:
   after the start, a hyphen or a space, and an apostrophe that opens a part), so typing
   `al-lail` shows **Al-Lail** and `an-nazi'at` **An-Nazi'at**; AppsWarga's web view brings no

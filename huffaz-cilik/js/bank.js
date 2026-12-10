@@ -161,12 +161,7 @@ function susun(ctx, no) {
   const fits = range(s.ayat.length).filter((a) => { const n = uWords(no, a).length; return n >= 3 && n <= 8; });
   let a;
   let count;
-  if (ctx.at) {
-    // A drill through the surah: this ayah, up to 12 of its words.
-    a = ctx.at;
-    count = Math.min(12, uWords(no, a).length);
-    if (count < 2) return null;
-  } else if (fits.length) {
+  if (fits.length) {
     a = pick(ctx.rng, fits);
     count = uWords(no, a).length;
   } else {
@@ -275,7 +270,7 @@ function maksud(ctx, no) {
 /** Tulis Ayat: a short ayah (2 to 6 words) typed whole, with the ayah before it as the cue. */
 function tulis(ctx, no) {
   const s = BY_NO[no];
-  const fits = ctx.at ? [ctx.at] : range(s.ayat.length).filter((a) => { const n = cWords(no, a).length; return n >= 2 && n <= 6; });
+  const fits = range(s.ayat.length).filter((a) => { const n = cWords(no, a).length; return n >= 2 && n <= 6; });
   if (!fits.length) return null;
   const a = pick(ctx.rng, fits);
   return {
@@ -343,25 +338,70 @@ export function makeRound({ seed, level, scope, maksud: m = null, online = false
   return out;
 }
 
+/** A drill takes a long ayah in parts of at most this many words. */
+export const PART_WORDS = 8;
+
+/** `n` words in parts of at most `most`, as even as can be: [[start, end], …]. 15 words: 8 and 7. */
+export function partsOf(n, most = PART_WORDS) {
+  const k = Math.max(1, Math.ceil(n / most));
+  const size = Math.ceil(n / k);
+  return Array.from({ length: k }, (_, i) => [i * size, Math.min(n, (i + 1) * size)]);
+}
+
+/** Susun on ayah `ctx.at`: its words to put in order, a long ayah a part at a time. */
+function drillSusun(ctx, no) {
+  const a = ctx.at;
+  const all = uWords(no, a);
+  if (all.length < 2) return [];
+  const parts = partsOf(all.length);
+  return parts.map(([b, e], i) => {
+    const right = all.slice(b, e);
+    let tiles = shuffle(right, ctx.rng);
+    for (let t = 0; t < 5 && tiles.join(' ') === right.join(' '); t++) tiles = shuffle(right, ctx.rng);
+    return {
+      type: 'susun', surah: no, ayah: a, input: 'order',
+      ask: parts.length > 1 ? `Susun perkataan ayat ini, bahagian ${i + 1} / ${parts.length}.` : 'Susun perkataan mengikut ayat.',
+      // The words before this part show; this part's words are dots.
+      show: { ayah: [no, a], part: [b, e], cut: parts.length > 1 },
+      part: [b, e], tiles: tiles.map((text) => ({ text, ar: true })), answer: right, reveal: { ayah: [no, a] },
+    };
+  });
+}
+
+/** Tulis on ayah `ctx.at`: typed whole, a long ayah a part at a time, the words before it as the cue. */
+function drillTulis(ctx, no) {
+  const a = ctx.at;
+  const cw = cWords(no, a);
+  const parts = partsOf(cw.length);
+  return parts.map(([b, e], i) => ({
+    type: 'tulis', surah: no, ayah: a, input: 'type', script: 'ar', judge: 'ayah',
+    ask: parts.length > 1 ? `Tulis ayat ${a}, bahagian ${i + 1} / ${parts.length}.`
+      : a > 1 ? 'Tulis ayat selepas ayat ini.' : `Tulis ayat pertama Surah ${nameOf(no)}.`,
+    show: i > 0 ? { ayah: [no, a], part: [b, e], cue: true } : a > 1 ? { ayah: [no, a - 1], cue: true } : {},
+    part: [b, e], words: cw.slice(b, e), answers: [cw.slice(b, e).join(' ')], reveal: { ayah: [no, a] },
+  }));
+}
+
 /** The surah's own drills (from its card): one kind through every ayah, in order. */
 export const DRILLS = {
-  isi: { make: isi, name: 'Isi Tempat Kosong' },
-  susun: { make: susun, name: 'Susun Ayat' },
-  tulis: { make: tulis, name: 'Tulis Surah' },
+  isi: { make: (ctx, no) => [isi(ctx, no)], name: 'Isi Tempat Kosong' },
+  susun: { make: drillSusun, name: 'Susun Ayat' },
+  tulis: { make: drillTulis, name: 'Tulis Surah' },
 };
 
 /**
- * A drill: a question of `kind` on each ayah of surah `no`, first to last (an ayah too short for
- * it is passed over), so the whole surah is gone through.
+ * A drill: questions of `kind` on each ayah of surah `no`, first to last (an ayah too short for
+ * it is passed over, a long one taken in parts), so the whole surah is gone through. No clock.
  */
 export function makeDrill({ seed, level, no, kind }) {
   const rng = mulberry32(seed);
   const out = [];
   for (let at = 1; at <= BY_NO[no].ayat.length; at++) {
-    const q = DRILLS[kind].make({ rng, level, at }, no);
-    if (!q) continue;
-    q.key = `${q.type}:${q.surah}:${q.ayah}:${q.show?.blank ?? ''}`;
-    out.push(q);
+    for (const q of DRILLS[kind].make({ rng, level, at }, no)) {
+      if (!q) continue;
+      q.key = `${q.type}:${q.surah}:${q.ayah}:${q.show?.blank ?? q.part?.[0] ?? ''}`;
+      out.push(q);
+    }
   }
   return out;
 }

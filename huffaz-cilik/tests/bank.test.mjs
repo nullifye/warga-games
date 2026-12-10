@@ -2,7 +2,7 @@
 // seeds; the same seed gives the same round.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeRound, makeDrill, TYPES, typesFor, ORDER, surahOf } from '../js/bank.js';
+import { makeRound, makeDrill, partsOf, PART_WORDS, TYPES, typesFor, ORDER, surahOf } from '../js/bank.js';
 import { LEVELS, ROUND, judgeName } from '../js/rules.js';
 import { judgeWord, tokenize, align, words, letters } from '../js/arabic.js';
 import { MAKSUD } from '../js/terjemahan.js';
@@ -155,12 +155,30 @@ test("Isi Tempat Kosong on Mudah takes its wrong options from across the juz, no
   assert.ok(from.size >= 20, `options from ${from.size} surahs`);
 });
 
-test('a drill goes through the whole surah, ayah by ayah, in order', () => {
+test('a long ayah is taken in even parts of at most 8 words', () => {
+  for (let n = 1; n <= 40; n++) {
+    const parts = partsOf(n);
+    assert.equal(parts[0][0], 0);
+    assert.equal(parts.at(-1)[1], n);
+    parts.forEach(([b, e], i) => {
+      assert.ok(e > b && e - b <= PART_WORDS, `${n}: ${b}-${e}`);
+      if (i) assert.equal(b, parts[i - 1][1]);
+    });
+  }
+  assert.deepEqual(partsOf(15), [[0, 8], [8, 15]]);
+});
 
+test('a drill goes through the whole surah, ayah by ayah, in order', () => {
   for (const no of [78, 103, 112, 114]) for (const level of ['mudah', 'sederhana', 'mahir']) {
     const n = surahOf(no).ayat.length;
     const tulis = makeDrill({ seed: 1, level, no, kind: 'tulis' });
-    assert.deepEqual(tulis.map((q) => q.ayah), Array.from({ length: n }, (_, i) => i + 1), `tulis ${no}`);
+    // Every ayah, its parts together typing all its words, none longer than PART_WORDS.
+    assert.deepEqual([...new Set(tulis.map((q) => q.ayah))], Array.from({ length: n }, (_, i) => i + 1), `tulis ${no}`);
+    for (let a = 1; a <= n; a++) {
+      const typed = tulis.filter((q) => q.ayah === a).flatMap((q) => q.words);
+      assert.equal(typed.join(' '), words(surahOf(no).ayat[a - 1][1]).join(' '), `${no}:${a}`);
+    }
+    assert.ok(tulis.every((q) => q.words.length <= PART_WORDS));
     for (const kind of ['isi', 'susun']) {
       const qs = makeDrill({ seed: 1, level, no, kind });
       assert.ok(qs.length >= Math.min(2, n), `${kind} ${no} ${level}`);
