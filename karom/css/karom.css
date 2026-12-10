@@ -90,9 +90,9 @@ body[data-screen='game'] { background: #110b07; }
 .km-side b { font-size: 0.8rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .km-side span { font-size: 0.85rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .km-man { flex: none; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.18); }
-.km-man.white { background: #f3ead6; }
-.km-man.black { background: #2a2622; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.25); }
-.km-queen { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #c8231c; color: #ffd166; }
+.km-man.white { background: #d6cebf; }
+.km-man.black { background: #34312e; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.km-queen { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #a81f3c; color: #ffd6df; }
 .km-queen[hidden] { display: none; }
 .km-queen .ico, .km-queen svg { width: 14px; height: 14px; }
 .km-queen.pending { background: transparent; box-shadow: inset 0 0 0 2px #c8231c; animation: km-blink 1s ease-in-out infinite alternate; }
@@ -208,3 +208,62 @@ body[data-screen='game'] { background: #110b07; }
 @media (prefers-reduced-motion: reduce) {
   .km-gauge, .km-queen.pending { animation: none; }
 }
+
+/* ---------- coin toss: who breaks (as in 9-Ball) ---------- */
+.km-coin-dlg { text-align: center; width: min(340px, calc(100vw - 32px)); overflow: hidden; /* never scrolls, so it never changes size mid-toss */ }
+.km-coin-dlg h2 { margin: 0; font-size: 1.7rem; font-weight: 800; }
+.km-coin-sub { margin: 4px 0 0; min-height: 2.8em; color: var(--ink-2); font-weight: 500; } /* room for two lines, whatever it says */
+/* The scene: the coin lies flat, seen at an angle; tall enough for the whole toss, so nothing
+   moves outside it. */
+.km-coin-stage { position: relative; height: 250px; margin-top: 4px; perspective: 520px; perspective-origin: 50% 20%; }
+.km-coin-shadow { position: absolute; left: 50%; bottom: 40px; width: 104px; height: 40px; margin-left: -52px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0)); }
+/* The coin: 104px across, ~6px thick. js/main.js moves and turns it (rotateX: end over end). */
+.km-coin {
+  --lit: 1;
+  --sheen: 50%;
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  width: 104px;
+  height: 104px;
+  margin-left: -52px;
+  transform-style: preserve-3d;
+  transform: rotateX(62deg);
+  transform-origin: 50% 50%;
+}
+.km-coin-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  backface-visibility: hidden;
+  filter: brightness(var(--lit));
+  background:
+    /* a band of light that slides top to bottom as it flips end over end */
+    linear-gradient(180deg, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0.5) 50%, rgba(255, 255, 255, 0) 62%) 0 var(--sheen) / 100% 300% no-repeat,
+    /* the raised rim */
+    radial-gradient(circle, rgba(0, 0, 0, 0) 0 80%, #7c4a0c 81%, #f6d27a 83%, #e7b041 88%, #a86a14 94%, #6b3d08 100%),
+    /* brushed brass */
+    radial-gradient(circle at 36% 30%, #fff3c4 0, #f1c75b 28%, #d89a24 62%, #9c6311 100%);
+  box-shadow: inset 0 0 0 1px rgba(80, 40, 0, 0.6);
+}
+.km-coin-face svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.km-coin-face.heads { transform: translateZ(3px); }
+.km-coin-face.tails { transform: rotateX(180deg) translateZ(3px); }
+/* The ribbed edge: strips standing round the rim (6px tall: the coin's thickness), ridged. */
+.km-coin-rim { position: absolute; inset: 0; transform-style: preserve-3d; }
+.km-coin-rim i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9.4px; /* the rim's length ÷ 36, with a hair of overlap */
+  height: 6px;
+  margin: -3px 0 0 -4.7px;
+  background: repeating-linear-gradient(90deg, #e2b04a 0 1.6px, #8a5a12 1.6px 3.1px);
+  filter: brightness(calc(0.5 + 0.5 * var(--lit)));
+}
+.km-coin-result { min-height: 40px; margin: 6px 0 0; display: grid; place-items: center; }
+.km-coin-result span { padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: 0.95rem; animation: rise 0.3s both ease-out; }
+.km-coin-result .win { background: color-mix(in srgb, var(--ok, #2e9e5b) 18%, var(--surface)); color: var(--ok, #2e9e5b); }
+.km-coin-result .lose { background: color-mix(in srgb, #d0452f 14%, var(--surface)); color: #c0412c; }
+.km-coin-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .km-coin-result span { animation: none; } }

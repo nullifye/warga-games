@@ -283,6 +283,19 @@ test('the guide\'s path: off a cushion, reflected; into a pocket, it stops there
   assert.equal(one.length, 1);
 });
 
+test('a match to 25: the breaks take turns from whoever won the coin toss', () => {
+  for (const first of [P1, P2]) {
+    const series = newSeries(first);
+    assert.equal(nextBreaker(series), first);
+    series.boards.push({ winner: P1, points: 1, queen: false });
+    assert.equal(nextBreaker(series), 1 - first);
+    series.boards.push({ winner: P2, points: 1, queen: false });
+    assert.equal(nextBreaker(series), first);
+  }
+  assert.equal(nextBreaker({ boards: [] }), P1); // saved before the toss was added
+  assert.equal(newMatch('ai', P2).turn, P2);
+});
+
 test('a match to 25: the winner scores the other side\'s men left, +3 for the Queen while under 22', () => {
   const series = newSeries();
   assert.equal(nextBreaker(series), P1);

@@ -63,7 +63,7 @@ function throttle(name, ms) {
 
 /**
  * flick (`n` = power 0–1) · clack (`n` = closing speed) · wall (`n` = speed) · pocket · foul ·
- * queen · turn · win · lose
+ * queen · turn · win · lose · coin, clink (`n` = how hard), rattle: the coin toss
  */
 export function play(name, n = 1) {
   if (muted || !ctx || ctx.state !== 'running') return;
@@ -89,5 +89,10 @@ export function play(name, n = 1) {
   if (name === 'queen') [784, 988, 1319].forEach((f, i) => tone('triangle', f, f, 0.2, 0.22, i * 0.08));
   if (name === 'turn') tone('sine', 660, 660, 0.07, 0.09);
   if (name === 'win') [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone('triangle', f, f, 0.28, 0.35, i * 0.11));
+  // The coin: a bright metallic ring when flicked (inharmonic partials, like struck metal), a
+  // clink on each landing (`n` = how hard, 0–1), and small clicks as it rattles flat.
+  if (name === 'coin') [2630, 3980, 5420].forEach((f, i) => tone('sine', f, f * 0.995, 0.09 / (i + 1), 0.5 - i * 0.1));
+  if (name === 'clink') [1850, 2960, 4400].forEach((f, i) => tone('sine', f, f * 0.98, (0.12 * n) / (i + 1), 0.16 + 0.1 * n));
+  if (name === 'rattle') tone('triangle', 2200 + Math.random() * 700, 1800, 0.03 * n, 0.03);
   if (name === 'lose') [392, 330, 262, 196].forEach((f, i) => tone('triangle', f, f, 0.14, 0.2, i * 0.13));
 }

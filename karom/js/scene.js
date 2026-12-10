@@ -1,5 +1,5 @@
-// Karom in 3D (Three.js from shared/vendor): a carrom board of light plywood with its markings,
-// a teak frame with rounded corners, and the men, the Queen and the striker. The rules and
+// Karom in 3D (Three.js from shared/vendor): a warm brown carrom board with its markings, a
+// hardwood frame with rounded corners, and the men, the Queen and the striker. The rules and
 // physics (js/rules.js) move the pieces; this file draws them, takes the player's input (slide
 // the striker along the baseline; press it, pull back and let go to shoot) and shows the guide.
 // It only redraws when something changed.
@@ -10,7 +10,7 @@ import {
   WHITE, BLACK, QUEEN, STRIKER, P1, castPath,
 } from './rules.js';
 
-const FRAME = 1.5; // the frame's width round the playing surface
+const FRAME = 1.125; // the frame's width round the playing surface
 const FRAME_H = 0.55; // how far it stands above the surface
 const POCKET_DEPTH = 0.5; // the plywood's thickness: how far a piece drops into a pocket
 const H = { man: 0.22, striker: 0.26 }; // thickness
@@ -45,23 +45,38 @@ function texture(c) {
 
 // ---------- the board ----------
 
-/** The playing surface: pale plywood with its grain, the four pockets and the markings. */
+/**
+ * The playing surface: a warm, well-used board, mid-brown, lighter in the middle where the lamp
+ * falls and darker towards the frame, mottled and finely grained, with the four pockets and its
+ * markings in thin dark lines: the baselines ending in red circles, the corner arrows with their
+ * arcs, and the centre circles round the Queen's red spot.
+ */
 function boardTexture() {
   const S = 2048;
   const [c, g] = canvas(S, S);
   const k = S / (2 * HALF); // pixels a unit
   const X = (x) => S / 2 + x * k;
-  const base = g.createRadialGradient(S / 2, S / 2, 80, S / 2, S / 2, S * 0.72);
-  base.addColorStop(0, '#f6e2c0');
-  base.addColorStop(0.7, '#ecd09f');
-  base.addColorStop(1, '#ddbc88');
+  const base = g.createRadialGradient(S / 2, S / 2, 60, S / 2, S / 2, S * 0.74);
+  base.addColorStop(0, '#b68c64');
+  base.addColorStop(0.55, '#a47a54');
+  base.addColorStop(1, '#7e5737');
   g.fillStyle = base;
   g.fillRect(0, 0, S, S);
-  // Long, faint grain.
-  for (let i = 0; i < 260; i++) {
-    const y0 = Math.random() * S, amp = 2 + Math.random() * 8, ph = Math.random() * 6.3;
-    g.strokeStyle = Math.random() < 0.75 ? '#9a6a35' : '#fff3da';
-    g.globalAlpha = 0.03 + Math.random() * 0.06;
+  // Mottling: soft patches a little darker or lighter, as the wood and its polish wear.
+  for (let i = 0; i < 160; i++) {
+    const x = Math.random() * S, y = Math.random() * S, r = 40 + Math.random() * 220;
+    const blot = g.createRadialGradient(x, y, 0, x, y, r);
+    const dark = Math.random() < 0.65;
+    blot.addColorStop(0, dark ? `rgba(78, 50, 30, ${0.05 + Math.random() * 0.08})` : `rgba(220, 192, 160, ${0.04 + Math.random() * 0.06})`);
+    blot.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = blot;
+    g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  // Long grain, and fine specks and scratches.
+  for (let i = 0; i < 320; i++) {
+    const y0 = Math.random() * S, amp = 2 + Math.random() * 10, ph = Math.random() * 6.3;
+    g.strokeStyle = Math.random() < 0.8 ? '#553823' : '#d6b892';
+    g.globalAlpha = 0.04 + Math.random() * 0.08;
     g.lineWidth = 1 + Math.random() * 3;
     g.beginPath();
     for (let x = 0; x <= S; x += 16) {
@@ -70,87 +85,116 @@ function boardTexture() {
     }
     g.stroke();
   }
-  g.globalAlpha = 1;
-  const ink = '#2a1d14', red = '#c0281f';
-
-  // The centre: an outer circle, a ring of petals, and the Queen's red spot.
-  const outer = 2.55 * k;
-  g.lineWidth = 5;
-  g.strokeStyle = ink;
-  g.beginPath(); g.arc(S / 2, S / 2, outer, 0, Math.PI * 2); g.stroke();
-  g.lineWidth = 2.5;
-  g.beginPath(); g.arc(S / 2, S / 2, outer + 12, 0, Math.PI * 2); g.stroke();
-  for (let i = 0; i < 16; i++) {
-    const a = (i * Math.PI * 2) / 16, b = a + Math.PI / 16, c2 = a - Math.PI / 16;
-    g.beginPath();
-    g.moveTo(S / 2 + Math.cos(a) * outer * 0.92, S / 2 + Math.sin(a) * outer * 0.92);
-    g.lineTo(S / 2 + Math.cos(b) * outer * 0.42, S / 2 + Math.sin(b) * outer * 0.42);
-    g.lineTo(S / 2, S / 2);
-    g.lineTo(S / 2 + Math.cos(c2) * outer * 0.42, S / 2 + Math.sin(c2) * outer * 0.42);
-    g.closePath();
-    g.fillStyle = i % 2 ? 'rgba(42, 29, 20, 0.78)' : 'rgba(192, 40, 31, 0.78)';
-    g.fill();
+  for (let i = 0; i < 5000; i++) {
+    g.globalAlpha = 0.05 + Math.random() * 0.1;
+    g.fillStyle = Math.random() < 0.7 ? '#46301e' : '#e2caa8';
+    g.fillRect(Math.random() * S, Math.random() * S, 1 + Math.random() * 2, 1 + Math.random() * 2);
   }
-  g.fillStyle = red;
-  g.beginPath(); g.arc(S / 2, S / 2, PIECE_R * k * 1.05, 0, Math.PI * 2); g.fill();
-  g.lineWidth = 3;
-  g.strokeStyle = '#fff3da';
-  g.stroke();
+  for (let i = 0; i < 70; i++) {
+    const x = Math.random() * S, y = Math.random() * S, a = Math.random() * Math.PI, len = 30 + Math.random() * 140;
+    g.globalAlpha = 0.05 + Math.random() * 0.06;
+    g.strokeStyle = '#e6d2b4';
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+  }
+  g.globalAlpha = 1;
+  // Darker along the frame, where the board meets it.
+  for (let side = 0; side < 4; side++) {
+    g.save();
+    g.translate(S / 2, S / 2);
+    g.rotate((side * Math.PI) / 2);
+    const edge = g.createLinearGradient(0, S / 2, 0, S / 2 - 90);
+    edge.addColorStop(0, 'rgba(40, 24, 12, 0.45)');
+    edge.addColorStop(1, 'rgba(40, 24, 12, 0)');
+    g.fillStyle = edge;
+    g.fillRect(-S / 2, S / 2 - 90, S, 90);
+    g.restore();
+  }
+  const ink = '#4b3120';
+  // A red circle, outlined in ink: a dull, faded brick red, so the Queen's bright crimson stands
+  // out against it, even on her spot.
+  const redSpot = (x, y, r) => {
+    const fill = g.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.1, x, y, r);
+    fill.addColorStop(0, '#94503f');
+    fill.addColorStop(1, '#73382b');
+    g.fillStyle = fill;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 5;
+    g.strokeStyle = ink;
+    g.stroke();
+  };
+  g.strokeStyle = ink;
 
-  // Each side: the baseline's two lines, ending in red circles, and the foul arrow to the
-  // pocket on its left, with its arc.
+  // The centre: two circles, a ring of thin petals between them, and the Queen's red spot with a
+  // soft red glow round it.
+  const outer = 2.55 * k, inner = 1.1 * k;
+  g.lineWidth = 4;
+  g.beginPath(); g.arc(S / 2, S / 2, outer, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc(S / 2, S / 2, inner, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 2.5;
+  for (let i = 0; i < 8; i++) {
+    g.save();
+    g.translate(S / 2, S / 2);
+    g.rotate((i * Math.PI) / 4 + Math.PI / 8);
+    const a = inner, b = outer * 0.94, w = (b - a) * 0.34; // a lens from the inner circle out
+    g.beginPath();
+    g.moveTo(a, 0);
+    g.quadraticCurveTo((a + b) / 2, -w, b, 0);
+    g.quadraticCurveTo((a + b) / 2, w, a, 0);
+    g.stroke();
+    g.restore();
+  }
+  const spot = PIECE_R * k * 1.05;
+  const glow = g.createRadialGradient(S / 2, S / 2, spot * 0.6, S / 2, S / 2, spot * 2.4);
+  glow.addColorStop(0, 'rgba(140, 62, 45, 0.4)');
+  glow.addColorStop(1, 'rgba(140, 62, 45, 0)');
+  g.fillStyle = glow;
+  g.beginPath(); g.arc(S / 2, S / 2, spot * 2.4, 0, Math.PI * 2); g.fill();
+  redSpot(S / 2, S / 2, spot);
+
+  // Each side: the baseline's two lines, ending in red circles, and the foul arrow to the pocket
+  // on its left: a line out to the pocket from a near-closed arc.
   for (let side = 0; side < 4; side++) {
     g.save();
     g.translate(S / 2, S / 2);
     g.rotate((side * Math.PI) / 2);
     const z = BASE_Z * k, half = (BASE_HALF + STRIKER_R * 0.15) * k, band = BAND * k;
     g.strokeStyle = ink;
-    g.lineWidth = 5;
-    g.beginPath(); g.moveTo(-half, z - band); g.lineTo(half, z - band); g.stroke();
-    g.lineWidth = 3;
-    g.beginPath(); g.moveTo(-half, z + band); g.lineTo(half, z + band); g.stroke();
-    for (const x of [-half, half]) {
-      g.fillStyle = red;
-      g.beginPath(); g.arc(x, z, band, 0, Math.PI * 2); g.fill();
-      g.lineWidth = 3;
-      g.strokeStyle = ink;
-      g.stroke();
-      g.fillStyle = '#fff3da';
-      g.beginPath(); g.arc(x, z, band * 0.32, 0, Math.PI * 2); g.fill();
-    }
+    g.lineWidth = 4;
+    for (const dz of [-band, band]) { g.beginPath(); g.moveTo(-half, z + dz); g.lineTo(half, z + dz); g.stroke(); }
+    for (const x of [-half, half]) redSpot(x, z, band);
     g.rotate(Math.PI / 4);
-    const a0 = outer * 1.3, a1 = (POCKET_AT * Math.SQRT2 - POCKET_R * 1.9) * k;
+    const at = 6.3 * k, r = 0.72 * k, a1 = (POCKET_AT * Math.SQRT2 - POCKET_R * 1.7) * k;
     g.strokeStyle = ink;
-    g.lineWidth = 3;
-    g.beginPath(); g.moveTo(a0, 0); g.lineTo(a1, 0); g.stroke();
-    g.beginPath(); g.moveTo(a1, 0); g.lineTo(a1 - 24, -12); g.moveTo(a1, 0); g.lineTo(a1 - 24, 12); g.stroke();
-    g.beginPath(); g.arc(a0 + 40, 0, 40, Math.PI * 0.62, Math.PI * 1.38); g.stroke();
+    g.lineWidth = 4;
+    g.beginPath(); g.arc(at, 0, r, -Math.PI * 0.8, Math.PI * 0.8); g.stroke();
+    g.beginPath(); g.moveTo(at + r, 0); g.lineTo(a1, 0); g.stroke();
     g.restore();
   }
 
-  // The pockets: dark holes with a soft rim.
+  // The pockets: black holes, their edge just softened.
   for (const p of POCKETS) {
     const x = X(p.x), y = X(p.z), r = POCKET_R * k;
-    const rim = g.createRadialGradient(x, y, r * 0.8, x, y, r * 1.18);
-    rim.addColorStop(0, 'rgba(20, 12, 6, 0.9)');
-    rim.addColorStop(1, 'rgba(120, 80, 40, 0)');
+    const rim = g.createRadialGradient(x, y, r * 0.9, x, y, r * 1.1);
+    rim.addColorStop(0, 'rgba(10, 6, 3, 0.95)');
+    rim.addColorStop(1, 'rgba(40, 20, 8, 0)');
     g.fillStyle = rim;
-    g.beginPath(); g.arc(x, y, r * 1.18, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#0b0705';
+    g.beginPath(); g.arc(x, y, r * 1.1, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#060403';
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
   }
   return texture(c);
 }
 
-/** Warm teak for the frame, long grain along it: darker than the plywood, but well clear of the
- *  dark room round the board. */
+/** Dark walnut for the frame, long grain along it: a deep frame round the lighter board, still a
+ *  shade clear of the darker room round it. */
 function frameTexture() {
   const [c, g] = canvas(512, 128);
-  g.fillStyle = '#9c5a2b';
+  g.fillStyle = '#4a2d1b';
   g.fillRect(0, 0, 512, 128);
   for (let i = 0; i < 90; i++) {
     g.globalAlpha = 0.08 + Math.random() * 0.14;
-    g.fillStyle = Math.random() < 0.7 ? '#5e2f14' : '#c8844a';
+    g.fillStyle = Math.random() < 0.7 ? '#23140b' : '#77503a';
     g.fillRect(0, Math.random() * 128, 512, 1 + Math.random() * 3);
   }
   g.globalAlpha = 1;
@@ -161,7 +205,7 @@ function frameTexture() {
 
 // ---------- carved lettering on the frame ----------
 
-const CARVE = { w: 16, h: 1, px: 2048, py: 128 }; // a strip along one edge of the frame, in units and pixels
+const CARVE = { w: 14.4, h: 0.9, px: 2048, py: 128 }; // a strip along one edge of the frame, in units and pixels
 const CARVE_FONT = (size) => `700 ${size}px Lexend, system-ui, sans-serif`;
 
 /** A small seeded random (0–1), so the same text is always carved the same way. */
@@ -300,10 +344,10 @@ function drawCarving(c, g, text) {
   g.globalCompositeOperation = 'source-over';
   g.save(); // the lip, catching the light
   g.translate(-2, 3);
-  g.fillStyle = 'rgba(255, 226, 184, 0.3)';
+  g.fillStyle = 'rgba(255, 226, 184, 0.45)';
   g.fill(cut, 'evenodd');
   g.restore();
-  g.fillStyle = '#2a1206'; // the groove, before its walls
+  g.fillStyle = '#6e4a2e'; // the groove, before its walls: paler fresh-cut wood under the dark walnut
   g.fill(cut, 'evenodd');
   // The walls: from each cut, a face sloping in towards the middle of the stroke. Its brightness
   // goes by how squarely it faces the lamp.
@@ -320,7 +364,7 @@ function drawCarving(c, g, text) {
       const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
       if (!g.isPointInPath(cut, mx + nx * 2, my + ny * 2, 'evenodd')) { nx = -nx; ny = -ny; } // inwards
       const lit = 0.5 + 0.5 * (nx * light[0] + ny * light[1]);
-      const r = Math.round(18 + lit * 110), gg = Math.round(7 + lit * 55), b = Math.round(2 + lit * 24);
+      const r = Math.round(40 + lit * 190), gg = Math.round(22 + lit * 132), b = Math.round(10 + lit * 80);
       g.fillStyle = `rgb(${r}, ${gg}, ${b})`;
       g.beginPath();
       g.moveTo(x0, y0);
@@ -382,7 +426,7 @@ function makeBoard() {
     },
   });
   slab.rotateX(-Math.PI / 2); // flat, its top at y = POCKET_DEPTH before the move down
-  const top = new THREE.MeshStandardMaterial({ map: boardTexture(), roughness: 0.42, metalness: 0 });
+  const top = new THREE.MeshStandardMaterial({ map: boardTexture(), roughness: 0.68, metalness: 0 });
   const wall = new THREE.MeshStandardMaterial({ color: 0x1a100a, roughness: 0.9 });
   const surface = new THREE.Mesh(slab, [top, wall]); // ExtrudeGeometry: caps, then walls
   surface.position.y = -POCKET_DEPTH;
@@ -431,7 +475,7 @@ function makeBoard() {
     UVGenerator: frameUV,
   });
   frame.rotateX(-Math.PI / 2); // the shape lies flat, extruded upwards
-  const woodMat = new THREE.MeshStandardMaterial({ map: frameTexture(), roughness: 0.38, metalness: 0.05 });
+  const woodMat = new THREE.MeshStandardMaterial({ map: frameTexture(), roughness: 0.62, metalness: 0 });
   const wood = new THREE.Mesh(frame, woodMat);
   wood.position.y = -0.5 + BEVEL_T;
   wood.castShadow = true;
@@ -445,51 +489,141 @@ function makeBoard() {
   floor.position.y = -0.55;
   floor.receiveShadow = true;
   group.add(floor);
-  // The polished surfaces, and how glossy each is in 3D and from above (see setView).
-  group.userData.gloss = [[top, 0.42, 0.9], [woodMat, 0.38, 0.75]];
+  // The board and frame: a soft sheen in 3D, matte from above (see setView).
+  group.userData.gloss = [[top, 0.68, 0.9], [woodMat, 0.62, 0.75]];
   return group;
 }
 
 // ---------- the pieces ----------
 
-// edge: a darker band round the face's rim (the bevel), for a man as pale as the plywood. Seen
-// from straight above the lamp is behind the camera and each shadow sits right under its piece,
-// so nothing else outlines a White man on the board; the band and darker grooves do.
+// Each piece's colours: its face, the shadow in its grooves and under its rim, the light on its
+// ridges, and its side. The men and the Queen are turned alike, only their colour differs.
+// `worn`: a piece played with for years, its face dulled, scuffed, scratched and chipped at the
+// rim, and no longer polished.
 const LOOK = {
-  [WHITE]: { body: 0xfbf7ee, ring: 0xa9824f, edge: 0x8a6438 },
-  [BLACK]: { body: 0x2a2622, ring: 0x6b625a },
-  [QUEEN]: { body: 0xc8231c, ring: 0xf3c94e },
-  [STRIKER]: { body: 0xf5ecd7, ring: 0x2f6fc0 },
+  [WHITE]: { face: '#d6cebf', dark: '#857b6c', light: '#f2ece1', side: 0xcbc2b2, worn: true },
+  [BLACK]: { face: '#34312e', dark: '#100f0e', light: '#67615b', side: 0x2c2926, worn: true },
+  [QUEEN]: { face: '#a81f3c', dark: '#4e0a18', light: '#d9788e', side: 0x8f1a33, worn: true },
+  [STRIKER]: { face: '#f4f0e8', dark: '#a89e90', light: '#ffffff', side: 0xece5d8, mark: '#4f6a86' }, // its pattern a dull, faded blue
 };
 
+/**
+ * A piece's face, the same for every man and the Queen: a raised, rounded rim (lit on its inner
+ * slope, shaded at the outer edge, which outlines the piece from straight above), a groove where
+ * it steps down, a shallow dish inside with one fine ring, and a polished glint. The striker has
+ * the same rim, with a broad dull blue ring and a dot in its dish.
+ */
+function faceTexture(look, striker) {
+  const S = 256, C = S / 2;
+  const [c, g] = canvas(S, S);
+  const ring = (f, w, colour, alpha, dx = 0, dy = 0) => {
+    g.globalAlpha = alpha;
+    g.lineWidth = w;
+    g.strokeStyle = colour;
+    g.beginPath(); g.arc(C + dx, C + dy, C * f, 0, Math.PI * 2); g.stroke();
+    g.globalAlpha = 1;
+  };
+  g.fillStyle = look.face;
+  g.fillRect(0, 0, S, S);
+  // The rim: from the groove at 0.7 out to the edge, rounded: light, then the face, then shadow.
+  const rim = g.createRadialGradient(C, C, C * 0.7, C, C, C);
+  rim.addColorStop(0, look.light);
+  rim.addColorStop(0.3, look.face);
+  rim.addColorStop(0.75, look.face);
+  rim.addColorStop(1, look.dark);
+  g.globalAlpha = 0.75;
+  g.fillStyle = rim;
+  g.beginPath(); g.arc(C, C, C, 0, Math.PI * 2); g.arc(C, C, C * 0.7, 0, Math.PI * 2, true); g.fill();
+  // The dish: a touch darker at its edge, lighter towards the middle.
+  const dish = g.createRadialGradient(C - S * 0.06, C - S * 0.06, 0, C, C, C * 0.7);
+  dish.addColorStop(0, look.light);
+  dish.addColorStop(0.5, look.face);
+  dish.addColorStop(1, look.dark);
+  g.globalAlpha = 0.3;
+  g.fillStyle = dish;
+  g.beginPath(); g.arc(C, C, C * 0.7, 0, Math.PI * 2); g.fill();
+  g.globalAlpha = 1;
+  // The groove where the rim steps down, its lip catching the light, and the dish's fine ring.
+  ring(0.7, 6, look.dark, 0.85);
+  ring(0.745, 2.5, look.light, 0.6, -0.8, -1.2);
+  ring(0.955, 4, look.dark, 0.7);
+  if (striker) {
+    // A broad ring and a centre dot: bold, since the striker is only some 20 px across on a phone
+    // (a fine line there would be under a pixel and vanish).
+    g.strokeStyle = look.mark;
+    g.fillStyle = look.mark;
+    g.lineWidth = C * 0.17;
+    g.beginPath(); g.arc(C, C, C * 0.5, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(C, C, C * 0.14, 0, Math.PI * 2); g.fill();
+  } else {
+    ring(0.4, 3, look.dark, 0.55);
+    ring(0.425, 1.5, look.light, 0.4, -0.6, -0.9);
+  }
+  if (look.worn) wear(g, S, look);
+  // The glint: a soft light patch towards the lamp (faint on a worn piece).
+  const glint = g.createRadialGradient(C - S * 0.2, C - S * 0.22, 0, C - S * 0.2, C - S * 0.22, S * 0.3);
+  glint.addColorStop(0, `rgba(255, 255, 255, ${look.worn ? 0.12 : 0.3})`);
+  glint.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  g.fillStyle = glint;
+  g.fillRect(0, 0, S, S);
+  return texture(c);
+}
+
+/** Years of play on a face: grubby patches, fine specks, scratches across it, chips out of the rim. */
+function wear(g, S, look) {
+  const C = S / 2;
+  g.save();
+  g.beginPath(); g.arc(C, C, C, 0, Math.PI * 2); g.clip();
+  for (let i = 0; i < 30; i++) { // grubby and rubbed patches
+    const x = Math.random() * S, y = Math.random() * S, r = 12 + Math.random() * 40;
+    const blot = g.createRadialGradient(x, y, 0, x, y, r);
+    blot.addColorStop(0, Math.random() < 0.75 ? 'rgba(70, 52, 36, 0.14)' : 'rgba(255, 250, 240, 0.1)');
+    blot.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = blot;
+    g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  for (let i = 0; i < 380; i++) { // specks
+    g.globalAlpha = 0.1 + Math.random() * 0.2;
+    g.fillStyle = Math.random() < 0.8 ? look.dark : look.light;
+    g.fillRect(Math.random() * S, Math.random() * S, 1 + Math.random() * 1.5, 1 + Math.random() * 1.5);
+  }
+  for (let i = 0; i < 26; i++) { // scratches
+    const x = Math.random() * S, y = Math.random() * S, a = Math.random() * Math.PI, len = 15 + Math.random() * 70;
+    g.globalAlpha = 0.15 + Math.random() * 0.2;
+    g.strokeStyle = Math.random() < 0.6 ? look.dark : look.light;
+    g.lineWidth = 0.6 + Math.random() * 0.8;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+  }
+  for (let i = 0; i < 7; i++) { // chips out of the rim
+    const a = Math.random() * Math.PI * 2, d = C * (0.9 + Math.random() * 0.08);
+    g.globalAlpha = 0.35 + Math.random() * 0.25;
+    g.fillStyle = look.dark;
+    g.beginPath();
+    g.ellipse(C + Math.cos(a) * d, C + Math.sin(a) * d, 3 + Math.random() * 5, 1.5 + Math.random() * 2.5, a, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+}
+
+const FACES = new Map(); // a face texture for each kind of piece, drawn once
 function makePiece(kind) {
   const striker = kind === STRIKER;
   const r = striker ? STRIKER_R : PIECE_R, h = striker ? H.striker : H.man;
   const look = LOOK[kind];
+  if (!FACES.has(kind)) FACES.set(kind, faceTexture(look, striker));
   const group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: look.body, roughness: striker ? 0.2 : 0.34, metalness: 0.02 });
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.97, h, 40), mat);
+  const gloss3d = striker ? 0.45 : look.worn ? 0.72 : 0.55; // a soft sheen in 3D; a worn piece has lost its polish
+  const mat = new THREE.MeshStandardMaterial({ color: look.side, roughness: gloss3d, metalness: 0 });
+  const face = new THREE.MeshStandardMaterial({ map: FACES.get(kind), roughness: gloss3d, metalness: 0 });
+  // CylinderGeometry's groups: the side, then the top, then the bottom.
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.97, h, 48), [mat, face, mat]);
   disc.castShadow = true;
   disc.receiveShadow = true;
+  // Worn pieces share one face: each turned its own way, so their scratches and chips don't line up.
+  if (look.worn) disc.rotation.y = Math.random() * Math.PI * 2;
   group.add(disc);
-  // The ridged rings cut into a carrom man's face.
-  const ringMat = new THREE.MeshStandardMaterial({ color: look.ring, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -1 });
-  for (const [a, b] of striker ? [[0.62, 0.8], [0.18, 0.3]] : [[0.5, 0.62], [0.74, 0.8]]) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r * a, r * b, 40), ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = h / 2 + 0.002;
-    group.add(ring);
-  }
-  // Polished in 3D; from above (the lamp behind the camera) matte, or their faces glare white.
-  const gloss = [[mat, striker ? 0.2 : 0.34, 0.8], [ringMat, 0.4, 0.85]];
-  if (look.edge) {
-    const edgeMat = new THREE.MeshStandardMaterial({ color: look.edge, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -1 });
-    const edge = new THREE.Mesh(new THREE.RingGeometry(r * 0.88, r, 40), edgeMat);
-    edge.rotation.x = -Math.PI / 2;
-    edge.position.y = h / 2 + 0.002;
-    group.add(edge);
-    gloss.push([edgeMat, 0.45, 0.85]);
-  }
+  // A soft sheen in 3D; from above (the lamp behind the camera) matte, or their faces glare white.
+  const gloss = [[mat, gloss3d, 0.8], [face, gloss3d, 0.8]];
   group.userData = { h, mat, gloss };
   return group;
 }

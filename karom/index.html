@@ -225,7 +225,7 @@
   <dialog id="dlg-help" class="dialog">
     <h2 tabindex="-1" autofocus>Cara Bermain</h2>
     <ol class="help-list">
-      <li>Anda <b>Putih</b>, lawan <b>Hitam</b>. Putih mula dahulu.</li>
+      <li>Anda <b>Putih</b>, lawan <b>Hitam</b>. <b>Lambung syiling</b> dahulu: teka betul, anda mula.</li>
       <li><b>Seret striker ke tepi</b> (atau tekan lama) untuk alih. <b>Tarik ke belakang dan lepas</b> untuk jentik: lagi jauh tarik, lagi kuat.</li>
       <li>Buah anda masuk: <b>main lagi</b>. Striker masuk: <b>kesalahan</b>, buah anda kembali ke tengah.</li>
       <li><b>Queen</b> (merah): masukkan selepas buah anda masuk, kemudian <b>tutup</b> dengan buah anda pada pukulan sama atau seterusnya.</li>
@@ -236,6 +236,51 @@
     <p class="muted km-help-keys">Papan kekunci: ← → striker, A D arah, W S kuasa, Space jentik.</p>
     <div class="dialog-actions">
       <button type="button" class="btn btn-primary" id="help-close">Faham!</button>
+    </div>
+  </dialog>
+
+  <!-- Coin toss: who breaks. Pemain 1 calls heads (Kepala) or tails (Ekor); call it right and you break. -->
+  <dialog id="dlg-coin" class="dialog km-coin-dlg" aria-labelledby="coin-title">
+    <h2 id="coin-title">Lambung syiling</h2>
+    <p class="km-coin-sub" id="coin-sub"></p>
+    <div class="km-coin-stage" aria-hidden="true">
+      <div class="km-coin-shadow" id="coin-shadow"></div>
+      <!-- The coin: an embossed face each side (a flower; a carrom man), and a ribbed edge band round its rim. -->
+      <div class="km-coin" id="coin">
+        <div class="km-coin-face tails">
+          <svg viewBox="0 0 100 100">
+            <g filter="url(#coin-emboss)" fill="#d89a24" stroke="none">
+              <circle cx="50" cy="50" r="37" fill="none" stroke="#d89a24" stroke-width="2.4" stroke-dasharray="0.1 5.8" stroke-linecap="round"/>
+              <circle cx="50" cy="44" r="16" fill="none" stroke="#d89a24" stroke-width="4"/>
+              <circle cx="50" cy="44" r="8.5" fill="none" stroke="#d89a24" stroke-width="3"/>
+              <circle cx="50" cy="44" r="3.2"/>
+              <text x="50" y="79" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="8" letter-spacing="2.5">EKOR</text>
+            </g>
+          </svg>
+        </div>
+        <!-- The edge: 36 ribbed strips round the rim, standing between the faces (a solid band at any angle). -->
+        <div class="km-coin-rim"><i style="transform:rotateZ(0deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(10deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(20deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(30deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(40deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(50deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(60deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(70deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(80deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(90deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(100deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(110deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(120deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(130deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(140deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(150deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(160deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(170deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(180deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(190deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(200deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(210deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(220deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(230deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(240deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(250deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(260deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(270deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(280deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(290deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(300deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(310deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(320deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(330deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(340deg) translateY(-52px) rotateX(90deg)"></i><i style="transform:rotateZ(350deg) translateY(-52px) rotateX(90deg)"></i></div>
+        <div class="km-coin-face heads">
+          <svg viewBox="0 0 100 100">
+            <defs>
+              <filter id="coin-emboss" x="-10%" y="-10%" width="120%" height="120%">
+                <feDropShadow dx="0.9" dy="0.9" stdDeviation="0.35" flood-color="#5c2d06" flood-opacity="0.75"/>
+                <feDropShadow dx="-0.7" dy="-0.7" stdDeviation="0.25" flood-color="#fff8dc" flood-opacity="0.9"/>
+              </filter>
+            </defs>
+            <g filter="url(#coin-emboss)" fill="#d89a24" stroke="none">
+              <circle cx="50" cy="50" r="37" fill="none" stroke="#d89a24" stroke-width="2.4" stroke-dasharray="0.1 5.8" stroke-linecap="round"/>
+              <g transform="translate(50 44)"><ellipse cx="0" cy="-10" rx="6.2" ry="10" transform="rotate(0)"/><ellipse cx="0" cy="-10" rx="6.2" ry="10" transform="rotate(72)"/><ellipse cx="0" cy="-10" rx="6.2" ry="10" transform="rotate(144)"/><ellipse cx="0" cy="-10" rx="6.2" ry="10" transform="rotate(216)"/><ellipse cx="0" cy="-10" rx="6.2" ry="10" transform="rotate(288)"/><circle r="4.5" fill="#e9b13a"/></g>
+              <text x="50" y="79" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="8" letter-spacing="2.5">KEPALA</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <p class="km-coin-result" id="coin-result" role="status"></p>
+    <div class="km-coin-choices" id="coin-choices">
+      <button type="button" class="btn btn-primary" data-coin="kepala">Kepala</button>
+      <button type="button" class="btn btn-primary" data-coin="ekor">Ekor</button>
     </div>
   </dialog>
 

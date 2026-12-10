@@ -81,7 +81,7 @@ const stats = () => ({ played: 0, won: 0, best: 0, ...storeGet(K.stats, {}) });
  * session: { match, level, series, startedAt, phase, events, acc, lastX, recorded } — null when no
  * round is open. series: null (one board) or the match to 25 (rules.js newSeries); recorded: the
  * points of the boards already recorded in it (against the AI).
- * phase: 'aim' (a person may place and shoot) · 'ai' (the AI thinks and aims) · 'moving' (the
+ * phase: 'toss' (the coin toss for the first break) · 'aim' (a person may place and shoot) · 'ai' (the AI thinks and aims) · 'moving' (the
  * pieces run) · 'after' (the shot is judged, a pause before the next turn) · 'break' (between two
  * boards of a match).
  */
@@ -279,7 +279,105 @@ async function startGame() {
   scene.start();
   renderTally();
   if (saved?.shot) launch(saved.shot); // a shot was on its way when the page went: it plays out
-  else nextTurn();
+  else if (saved) nextTurn();
+  else openCoin(); // a new game: the coin toss decides who breaks
+}
+
+// ---------- coin toss: who breaks (as in 9-Ball) ----------
+// Pemain 1 (you, against the AI) calls heads (Kepala) or tails (Ekor). A thumb flick sends the
+// coin up on a real arc, flipping end over end at a steady rate timed to land on the result; it
+// hits the table, bounces twice, then rattles flat. Call it right and Pemain 1 breaks; otherwise
+// the AI (or Pemain 2). In a match to 25 the breaks then take turns from the toss's winner.
+const REST_TILT = 62; // the coin lying flat on the table, seen at an angle (degrees)
+let coinRaf = 0;
+
+function coinPose(y, rot, wobble = 0) {
+  const coin = $('#coin'), shadow = $('#coin-shadow');
+  coin.style.transform = `translateY(${-y}px) rotateX(${REST_TILT + rot}deg) rotateY(${wobble}deg)`;
+  // Bright facing the light (from above), dark edge-on; the sheen slides up and down with the angle.
+  const angle = ((REST_TILT - 30 + rot) * Math.PI) / 180;
+  coin.style.setProperty('--lit', (0.55 + 0.5 * Math.abs(Math.cos(angle))).toFixed(3));
+  coin.style.setProperty('--sheen', `${(50 + 45 * Math.sin(angle)).toFixed(1)}%`);
+  const k = Math.max(0.35, 1 - y / 220);
+  shadow.style.transform = `scale(${k.toFixed(3)})`;
+  shadow.style.opacity = (0.25 + 0.75 * k).toFixed(3);
+}
+
+function openCoin() {
+  const s = session;
+  if (!s) return;
+  s.phase = 'toss';
+  scene.setTurn(false);
+  setStatus('Lambung syiling: siapa mula dahulu?');
+  $('#coin-sub').textContent = isAi(s) ? 'Pilih Kepala atau Ekor. Teka betul, anda mula dahulu.' : `${nameOf(s, P1)}, pilih Kepala atau Ekor. Teka betul, anda mula dahulu.`;
+  $('#coin-result').replaceChildren();
+  cancelAnimationFrame(coinRaf);
+  coinPose(0, 0);
+  for (const b of document.querySelectorAll('#coin-choices button')) b.disabled = false;
+  $('#dlg-coin').showModal();
+}
+
+/** Plays the toss, landing on `side`; calls `done` once it has settled. */
+function tossCoin(side, done) {
+  const FLIGHT = 1.25, PEAK = 112; // seconds in the air, pixels up (the stage leaves room for it)
+  const turns = 6 * 360 + (side === 'ekor' ? 180 : 0); // whole flips, then the face up
+  const bounces = [{ at: FLIGHT, len: 0.2, h: 15 }, { at: FLIGHT + 0.2, len: 0.13, h: 5 }];
+  const settleStart = FLIGHT + 0.33, settle = 0.7;
+  let clinked = 0, lastRattle = 0;
+  const start = performance.now();
+  playSound('coin');
+  const step = (now) => {
+    const t = (now - start) / 1000;
+    if (t < FLIGHT) {
+      const u = t / FLIGHT; // up and down on a parabola, flipping end over end
+      coinPose(4 * PEAK * u * (1 - u), turns * u);
+    } else if (t < settleStart) {
+      const i = t < bounces[1].at ? 0 : 1; // two small bounces off the table, rocking a little
+      const b = bounces[i];
+      if (clinked <= i) { clinked = i + 1; playSound('clink', i ? 0.45 : 1); buzz(i ? 'shot' : 'hard'); }
+      const u = (t - b.at) / b.len;
+      coinPose(4 * b.h * u * (1 - u), turns + Math.sin(u * Math.PI) * (i ? 6 : 14));
+    } else if (t < settleStart + settle) {
+      const u = (t - settleStart) / settle; // rattling flat, faster as it dies away
+      const amp = 9 * (1 - u) ** 1.6, phase = 2 * Math.PI * (3 * u + 6 * u * u);
+      coinPose(0, turns + amp * Math.sin(phase));
+      if (now - lastRattle > 90 * (1 - u) + 25) { lastRattle = now; playSound('rattle', 1 - u); }
+    } else {
+      coinPose(0, turns);
+      return done();
+    }
+    coinRaf = requestAnimationFrame(step);
+  };
+  coinRaf = requestAnimationFrame(step);
+}
+
+function callCoin(call) {
+  const s = session;
+  if (s?.phase !== 'toss') return;
+  unlockSound();
+  appsWargaHaptic('selection');
+  for (const b of document.querySelectorAll('#coin-choices button')) b.disabled = true;
+  const side = crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 'kepala' : 'ekor';
+  $('#coin-sub').textContent = `${call === 'kepala' ? 'Kepala' : 'Ekor'}… lambung!`;
+  const landed = () => {
+    if (session !== s) return;
+    const first = call === side ? P1 : P2;
+    const mine = !isAi(s) || first === P1;
+    $('#coin-sub').textContent = `${side === 'kepala' ? 'Kepala' : 'Ekor'}!`;
+    $('#coin-result').replaceChildren(h('span', mine ? 'win' : 'lose', `${nameOf(s, first)} mula dahulu!`));
+    timers.push(setTimeout(() => {
+      if (session !== s) return;
+      s.match.turn = first;
+      if (s.series) s.series.first = first;
+      s.phase = 'after';
+      $('#dlg-coin').close();
+      nextTurn();
+    }, 1400));
+  };
+  if (reduceMotion()) {
+    coinPose(0, side === 'ekor' ? 180 : 0);
+    timers.push(setTimeout(landed, 200));
+  } else tossCoin(side, landed);
 }
 
 /** Ends the round on the way out. Against the AI, pieces already in still count (as a loss). */
@@ -292,6 +390,8 @@ function endSession() {
   const s = session;
   session = null;
   if ($('#dlg-break').open) $('#dlg-break').close();
+  cancelAnimationFrame(coinRaf);
+  if ($('#dlg-coin').open) $('#dlg-coin').close();
   if (!s) return;
   clearSaved();
   if (isAi(s) && !s.match.over) {
@@ -751,6 +851,8 @@ function init() {
   $('#brk-go').addEventListener('click', () => $('#dlg-break').close());
   $('#brk-quit').addEventListener('click', () => { $('#dlg-break').close(); go(''); });
   $('#dlg-break').addEventListener('close', startBoard);
+  for (const b of document.querySelectorAll('#coin-choices button')) b.addEventListener('click', () => callCoin(b.dataset.coin));
+  $('#dlg-coin').addEventListener('cancel', (e) => { e.preventDefault(); go(''); }); // Esc: leave, as ‹ does
   $('#btn-board').addEventListener('click', () => go('papan'));
   $('#btn-quit').addEventListener('click', () => go(''));
   $('#btn-view').addEventListener('click', viewButton);

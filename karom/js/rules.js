@@ -328,7 +328,7 @@ export function castPath(bodies, sx, sz, dx, dz, bounces = 0) {
 
 /**
  * A new match. mode: 'ai' (you are Pemain 1, the AI Pemain 2) or 'duo' (two players on one
- * phone). Pemain 1 (White) breaks. `random`: nudges the rack (see RACK_NUDGE); the game passes
+ * phone). `breaker` breaks (the coin toss's winner; Pemain 1 if none). `random`: nudges the rack (see RACK_NUDGE); the game passes
  * one, and the bodies are saved with the match, so a reload plays the same board.
  * queen: { state: 'board' | 'pending' | 'covered', by } — 'pending' while its pocketer still has
  * to cover it with one of their own men.
@@ -345,14 +345,17 @@ export function newMatch(mode = 'ai', breaker = P1, random = null) {
  * A match of several boards, as in real carrom: the winner of a board scores 1 point for each of
  * the other side's men still on it, and 3 more for the Queen if they covered her (only while
  * they have fewer than 22). First to 25 wins; after 8 boards, the one ahead (or the next board
- * that puts someone ahead). The breaks take turns.
+ * that puts someone ahead). The breaks take turns, from `first` (who won the coin toss).
  */
 export const SERIES = { target: 25, boards: 8, queen: 3, queenUntil: 22 };
-export function newSeries() {
-  return { scores: [0, 0], boards: [], over: false, winner: null };
+export function newSeries(first = P1) {
+  return { scores: [0, 0], boards: [], over: false, winner: null, first };
 }
-/** The break for the next board: Pemain 1 on the odd boards, Pemain 2 on the even ones. */
-export const nextBreaker = (series) => (series.boards.length % 2 ? P2 : P1);
+/** The break for the next board: whoever won the toss on the odd boards, the other on the even ones. */
+export const nextBreaker = (series) => {
+  const first = series.first ?? P1; // a match saved before the toss: Pemain 1, as then
+  return series.boards.length % 2 ? 1 - first : first;
+};
 /** Adds a finished board (match.over) to the series; returns { winner, points, queen }. */
 export function scoreBoard(series, match) {
   const w = match.winner;

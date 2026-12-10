@@ -933,7 +933,8 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
 
 - Carrom on a real board's proportions (a 74 cm playing surface; pockets a little generous for a
   phone): you play **White** from the bottom, the AI (or a friend on the same phone, each shooting
-  from their own side) **Black** from the top; White breaks. Slide the striker along your
+  from their own side) **Black** from the top. A **coin toss** (as in 9-Ball: call Kepala or Ekor, then the coin flips,
+  bounces and rattles flat) decides who breaks; a game resumed after a reload skips it. Slide the striker along your
   baseline (drag the striker sideways, hold it a moment and drag, or drag anywhere on the
   line), then press it, pull back and let go: a press on the striker becomes a slide when the
   finger first moves mostly along the baseline, and an aim any other way. The guide shows where the
@@ -949,7 +950,8 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   power, Space or Enter shoots, Esc lets the aim go; Shift for small steps.
 - **Format**: **1 Papan** (one board) or **25 Mata**, as in a real match: the winner of each board
   scores 1 point for each of the other side's men left, and 3 for the Queen if they covered her
-  (while under 22); first to 25, or after 8 boards whoever is ahead; the breaks take turns. A
+  (while under 22); first to 25, or after 8 boards whoever is ahead; the breaks take turns, from
+  the toss's winner (`newSeries(first)`, `nextBreaker`). A
   score card shows between boards.
 - The game is saved at every turn (with the shot as it goes), so a reload or the phone closing
   the page loses nothing: the home screen offers **Sambung** or **Permainan Baharu** (which gives
@@ -981,14 +983,18 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   Queen, and 200 / 500 / 900 for a win by level (1,950 at most). Leaving part-way with men in
   records the round as a loss. In a match to 25 each board is recorded as its own round, the
   same way, so the limits stay as they are.
-- 3D with Three.js (`shared/vendor/`): pale plywood with the baselines, foul arrows and centre
-  design drawn on, a one-piece teak frame with rounded corners. A piece goes in only once it can't
+- 3D with Three.js (`shared/vendor/`): a warm brown board, mottled and grained and darker towards
+  the frame, with its markings in thin dark lines (the baselines ending in red circles, the foul
+  arrows with their arcs, the centre circles round a red spot; the reds a dull brick red, so the
+  Queen's crimson stands out on them), and a one-piece dark walnut frame with rounded corners. A piece goes in only once it can't
   rest on the rim (`dropRadius`: its centre past the line between the two points where its edge
   crosses the rim, 0.66 from a pocket's middle for a man, 0.55 for the striker), so one can stop
   hanging over the edge; going in, it carries on the way it was moving, leans down on the hole's
-  side and drops to the bottom, rather than being pulled to the pocket's middle. White men are
-  near-white with a darker band round the rim and dark grooves, so they stand out on the pale
-  plywood from straight above too, where the lamp is overhead and no shadow outlines them.
+  side and drops to the bottom, rather than being pulled to the pocket's middle. Every man and the
+  Queen share one turned face (`faceTexture`): a raised rim shaded at its outer edge, a groove, a
+  shallow dish with a fine ring, and a glint. The men and the Queen are worn, like a
+  well-used set: duller colours, scuffs, specks, scratches and chips at the rim, no polish; the shaded edge outlines a White man from straight
+  above too, where the lamp is overhead and no shadow does.
   The picture is only redrawn when something changes (the ring round your striker pulses at 30
   frames a second, not 60), and not at all while the page is hidden. On a weaker phone (4 GB of
   memory or 4 cores or fewer, where the browser says) the shadow map is 1024 instead of 2048 and
