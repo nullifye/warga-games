@@ -6,16 +6,16 @@ import {
   GAME_ID, ROUND, LEVELS, LEVEL_NAME, SOON_S, partFor, pointsFor, timeLimit, summary, combo,
   gradeFor, isHafal, starsFor, dueToday, updateSurah, updateStreak, streakNow, judgeName,
   dailySeed, dailyLevel, dueCount, SKIP_PART, oralCovered, roundX, scopeKey, autoCap,
-  weightOf, marksOf, isMeaning,
+  weightOf, marksOf, isMeaning, MAX_POINTS,
 } from './rules.js';
-import { makeRound, ORDER, surahOf, nameOf } from './bank.js';
+import { makeRound, makeDrill, DRILLS, ORDER, surahOf, nameOf } from './bank.js';
 import { BASMALAH } from './juz30.js';
 import { NAMES } from './names.js';
 import { words, tokenize, judgeWord, align } from './arabic.js';
 import { LINES } from './lines.js';
 import { createBubble } from './dialog.js';
 import { guruSvg, rosette, stars, ICONS } from './art.js';
-import { setMuted, setQuiet, unlockSound, play as playSound, voice, setAmbience, holdAmbience } from './sound.js';
+import { setMuted, setQuiet, unlockSound, play as playSound, voice, speak, speaking } from './sound.js';
 import { playAyah, playAyat, stopAll, qariAvailable, onQari, preloadAyah, isBlocked } from './qari.js';
 import { $, h, button, arabic, svgInto, toast, fmt, formatTime, line, ayahOf, wait } from './ui.js';
 import { K, storeGet, storeSet, storeDel, settings, saveSetting, progress, stats, todaysDaily, roundsToday, countRound } from './store.js';
@@ -107,10 +107,15 @@ let voiceOn = settings().voice; // the Suara Guru switch (renderSound keeps it)
 
 /** The teacher's murmur as their words are typed, never while the oral test's microphone listens. */
 function murmur() {
-  if (voiceOn && !currentOral()?.reciter?.running) voice(guruNow);
+  if (voiceOn && !speaking() && !currentOral()?.reciter?.running) voice(guruNow);
 }
 
 const talk = { onTalk: teacher.talk, onSyllable: murmur };
+
+/** After an answer the teacher says its opening words aloud ("Syabas!", "Cuba lagi"), when the phone can. */
+function sayAloud(text) {
+  if (voiceOn) speak(text.split(/[!,.]/)[0], guruNow);
+}
 const bubbles = {
   home: createBubble($('#home-bubble'), talk),
   game: createBubble($('#game-bubble'), talk),
@@ -126,8 +131,6 @@ initOral({ show: (name) => show(name), mountStage: (name) => mountStage(name), c
 function show(name) {
   for (const s of SCREENS) $(`#screen-${s}`).hidden = s !== name;
   document.body.dataset.screen = name;
-  // The surroundings stay quiet on the oral test's screen: the microphone would hear them.
-  holdAmbience('oral', name === 'oral');
   window.scrollTo(0, 0);
 }
 
@@ -195,20 +198,15 @@ function route() {
 // ---------- home ----------
 
 function renderSound() {
-  const { sound: on, ambience, voice: talk } = settings();
+  const { sound: on, voice: talk } = settings();
   $('#set-sound').setAttribute('aria-checked', String(on));
   $('#set-sound-hint').textContent = on ? 'Kesan bunyi' : 'Senyap';
   const vo = $('#set-voice');
   vo.setAttribute('aria-checked', String(talk));
   vo.setAttribute('aria-disabled', String(!on));
-  $('#set-voice-hint').textContent = !on ? 'Hidupkan Bunyi dahulu' : talk ? 'Guru bergumam perlahan semasa bercakap' : 'Guru bercakap tanpa bunyi';
+  $('#set-voice-hint').textContent = !on ? 'Hidupkan Bunyi dahulu' : talk ? 'Guru menyebut Syabas! atau Cuba lagi!' : 'Guru bercakap tanpa bunyi';
   voiceOn = talk;
-  const amb = $('#set-ambience');
-  amb.setAttribute('aria-checked', String(ambience));
-  amb.setAttribute('aria-disabled', String(!on));
-  $('#set-ambience-hint').textContent = !on ? 'Hidupkan Bunyi dahulu' : ambience ? 'Angin dan kicauan burung, perlahan' : 'Tiada bunyi latar';
   setMuted(!on);
-  setAmbience(ambience);
 }
 
 const LEVEL_HINT = {
@@ -395,6 +393,11 @@ function renderSurah(no) {
   $('#surah-write-hint').textContent = `${ROUND} soalan · ${LEVEL_NAME[settings().level]}`;
   $('#surah-read').onclick = () => go(`baca/${no}`);
   $('#surah-write').onclick = () => askRound({ scope: [no], title: `Surah ${n.ms}` });
+  // The drills: one kind of question through every ayah of the surah.
+  for (const b of document.querySelectorAll('#surah-drills [data-drill]')) {
+    b.onclick = () => askRound({ scope: [no], title: `${DRILLS[b.dataset.drill].name}: ${n.ms}`, drill: b.dataset.drill });
+  }
+  $('#surah-drill-hint').textContent = `${s.ayat.length} ayat, satu demi satu · ${LEVEL_NAME[settings().level]}`;
   $('#surah-oral').onclick = () => go(`lisan/${no}`);
 }
 
@@ -489,8 +492,8 @@ function stopReading() {
 // ---------- the written round ----------
 
 /** Asks for a round (from a button): it starts once the route is there, with a profile. */
-function askRound({ scope, title, level = settings().level, review = false }) {
-  pendingRound = { scope, title, level, review, daily: false };
+function askRound({ scope, title, level = settings().level, review = false, drill = null }) {
+  pendingRound = { scope, title, level, review, drill, daily: false };
   go('ujian');
 }
 
@@ -511,7 +514,7 @@ async function startDaily() {
 }
 
 function startRound(opts) {
-  const { scope, title, level, review = false, daily = false, date = null, seed = randomSeed(), online = qariAvailable(), replace = false } = opts;
+  const { scope, title, level, review = false, drill = null, daily = false, date = null, seed = randomSeed(), online = qariAvailable(), replace = false } = opts;
   pendingRound = null;
   // One written round can wait at a time: a new one ends the one put aside (its points recorded),
   // once the player says so.
@@ -521,11 +524,11 @@ function startRound(opts) {
     endSaved({ show: false });
   }
   unlockSound();
-  const questions = makeRound({ seed, level, scope, maksud: MAKSUD, online });
+  const questions = drill ? makeDrill({ seed, level, no: scope[0], kind: drill }) : makeRound({ seed, level, scope, maksud: MAKSUD, online });
   // The round's multiplier: the whole Juz and Ulang Kaji more, the same surah(s) a third time today less.
   const playedToday = roundsToday()[scopeKey(scope)] ?? 0;
   round = {
-    questions, answers: [], i: -1, level, scope, title, daily, date, review, playedToday,
+    questions, answers: [], i: -1, level, scope, title, daily, date, review, drill, playedToday,
     x: roundX({ scope, daily, review, playedToday }),
     points: 0, streak: 0, bestStreak: 0, started: performance.now(), pausedMs: 0, pausedAt: 0,
     phase: 'intro', clock: null, finished: false, leaving: false,
@@ -538,6 +541,7 @@ function startRound(opts) {
   mountStage('game');
   $('#game-title').textContent = title;
   $('#qcard').replaceChildren();
+  $('#qask').hidden = true;
   $('#answers').replaceChildren();
   setFoot(null);
   renderClock(1, null);
@@ -681,7 +685,11 @@ function renderQuestion(q) {
   card.classList.remove('in');
   void card.offsetWidth;
   card.classList.add('in');
-  const parts = [h('p', 'hc-q-ask', q.ask)];
+  // The question above the card, not in it: the card is the surah's.
+  const ask = $('#qask');
+  ask.hidden = false;
+  ask.replaceChildren(q.ask);
+  const parts = [];
   if (q.show?.ayah) {
     const [no, a] = q.show.ayah;
     parts.push(ayahLine(no, a, { blank: q.show.blank ?? null, hide: q.show.hide }));
@@ -693,7 +701,7 @@ function renderQuestion(q) {
     }
   }
   // Questions on meaning (tafsir) are worth more: say so on the card.
-  if (isMeaning(q)) parts.unshift(h('p', 'hc-q-worth', `Soalan maksud · ${marksOf(q)} markah`));
+  if (weightOf(q) > 1) ask.prepend(h('span', 'hc-q-worth', `${isMeaning(q) ? 'Soalan maksud' : 'Soalan menaip'} · ${marksOf(q)} markah`));
   const where = whereOf(q);
   if (where) parts.unshift(whereLabel(where));
   card.replaceChildren(...parts);
@@ -765,7 +773,9 @@ function choose(i) {
     playSound('wrong');
     appsWargaHaptic('notification', 'warning');
     teacher.gesture('shake');
-    bubbles.game.say(line(LINES.cubaLagi));
+    const again = line(LINES.cubaLagi);
+    sayAloud(again);
+    bubbles.game.say(again);
     return;
   }
   for (const o of document.querySelectorAll('#answers .hc-opt')) {
@@ -929,24 +939,19 @@ function checkMatch(end = null) {
 }
 
 // Typing: Arabic (a word, or a whole ayah), a surah's name in Rumi, or a number.
-// Laid out as Arked Warga's other keyboards (Duga Kata, Teka Negara): the last row starts with
-// the wide action key in the game's colour (SEMAK, as Duga Kata's TEKA) and ends with Padam.
-// '+' is Semak, '<' Padam, '_' the space (Arabic only: Tulis Ayat types a whole ayah). Rumi has
-// the hyphen and the apostrophe of names like Al-Lail and Al-'Asr, and capitals of its own
-// (autoCap): a phone's keyboard isn't there to give them in AppsWarga.
+// Laid out as a phone's own: Padam at the end of the third row, and on Arabic a wide space in the
+// middle of the last. Semak is beside Langkau, under the work, not a key. '<' is Padam, '_' the
+// space (Arabic only: Tulis Ayat types a whole ayah). Rumi has the hyphen and the apostrophe of
+// names like Al-Lail and Al-'Asr, and capitals of its own (autoCap): a phone's keyboard isn't
+// there to give them in AppsWarga.
 const KB = {
-  ar: ['ضصثقفغعهخحج', 'شسيبلاتنمكط', 'ئءؤرىةوزظدذ', '+أإآ_<'],
-  latin: ['qwertyuiop', "asdfghjkl'", '+zxcvbnm-<'],
-  digits: ['123', '456', '789', '+0<'],
+  ar: ['ضصثقفغعهخحج', 'شسيبلاتنمكط', 'ذءؤرىةوزظد<', 'ئأ_إآ'],
+  latin: ['qwertyuiop', "asdfghjkl'", 'zxcvbnm-<'],
+  digits: ['123', '456', '789', '0<'],
 };
 let kbReady = false;
 
 function keyButton(k, script) {
-  if (k === '+') {
-    const go = button('key key-wide key-enter', 'SEMAK');
-    go.dataset.key = 'go';
-    return go;
-  }
   if (k === '<') {
     const back = button('key key-wide');
     back.dataset.key = 'back';
@@ -1036,7 +1041,6 @@ function typeKey(k) {
   if (r?.phase !== 'answer') return;
   const input = $('#answer');
   if (!input) return;
-  if (k === 'go') return checkTyped();
   if (k === 'back') input.value = input.value.slice(0, -1);
   else if (k === ' ') { if (input.value && !input.value.endsWith(' ')) input.value += ' '; }
   else input.value += r.questions[r.i]?.script === 'latin' ? autoCap(input.value, k.toLowerCase()) : k;
@@ -1233,9 +1237,12 @@ function finishQuestion(answer) {
   renderCombo(part >= 1);
   if (points) floatPoints(answer.at, points > 0 ? `+${points}` : `−${-points}`, points < 0);
   // Show what was right on the card.
-  if (q.reveal?.ayah && (q.show?.hide || q.type === 'sambung' || q.type === 'dengar' || q.type === 'tulis')) {
+  if (q.reveal?.ayah && (q.show?.hide || q.type === 'sambung' || q.type === 'sebelum' || q.type === 'dengar' || q.type === 'tulis')) {
     const [no, a] = q.reveal.ayah;
-    $('#qcard').append(ayahLine(no, a));
+    const shown = $('#qcard .hc-q-ayah');
+    // Ayat Sebelum: the answer goes above the ayah shown, in the Mushaf's order.
+    if (q.type === 'sebelum' && shown) shown.before(ayahLine(no, a));
+    else $('#qcard').append(ayahLine(no, a));
   }
   if (q.reveal?.name) {
     $('#qcard').append(h('p', 'hc-q-ask', `Jawapan: Surah ${nameOf(q.reveal.name)}`));
@@ -1265,6 +1272,7 @@ function finishQuestion(answer) {
     teacher.gesture('shake');
   }
   teacher.pose('idle');
+  sayAloud(said);
   bubbles.game.say(said);
   if (r.daily) saveDaily();
   parkRound(); // the answer is kept: closing the app now, the round goes on from the next one
@@ -1306,6 +1314,7 @@ function resultOf(r, reason) {
     level: r.level,
     scope: r.scope,
     review: r.review,
+    drill: r.drill ?? null,
     x: r.x,
     playedToday: r.playedToday,
     points: r.points,
@@ -1466,6 +1475,7 @@ function resumeRound(s) {
   mountStage('game');
   $('#game-title').textContent = r.title;
   $('#qcard').replaceChildren();
+  $('#qask').hidden = true;
   $('#answers').replaceChildren();
   setFoot(null);
   renderClock(1, null);
@@ -1721,7 +1731,8 @@ async function submitResult(r) {
   try {
     // Cabaran Harian goes with the daily mark and its own day, so the database takes only one a
     // player a day (game contract: arked_record's p_daily).
-    await lb.recordRound({ game: GAME_ID, profile, points: r.points, seconds: r.seconds, daily: Boolean(r.daily), date: (r.daily && r.date) || todayKL() });
+    // shortcut: a drill of a long surah can earn more than a 10-question round; the board takes at most MAX_POINTS. Give drills their own limit if players complain.
+    await lb.recordRound({ game: GAME_ID, profile, points: Math.min(r.points, MAX_POINTS), seconds: r.seconds, daily: Boolean(r.daily), date: (r.daily && r.date) || todayKL() });
     r.submit = { status: 'done' };
   } catch (err) {
     r.submit = err.code === '23505' ? { status: 'dup' } : { status: 'error', msg: err.message };
@@ -1766,7 +1777,7 @@ function againFromResult() {
   const r = lastResult;
   if (!r) return go('');
   if (r.daily) return askRound({ scope: [], title: 'Juz \'Amma', level: settings().level });
-  askRound({ scope: r.scope ?? [], title: r.title, level: r.level, review: Boolean(r.review) });
+  askRound({ scope: r.scope ?? [], title: r.title, level: r.level, review: Boolean(r.review), drill: r.drill ?? null });
 }
 
 // ---------- leaderboard ----------
@@ -1864,13 +1875,6 @@ function init() {
   $('#set-voice').addEventListener('click', () => {
     if (!settings().sound) return toast('Hidupkan Bunyi dahulu.');
     saveSetting({ voice: !settings().voice });
-    renderSound();
-    appsWargaHaptic('selection');
-    unlockSound();
-  });
-  $('#set-ambience').addEventListener('click', () => {
-    if (!settings().sound) return toast('Hidupkan Bunyi dahulu.');
-    saveSetting({ ambience: !settings().ambience });
     renderSound();
     appsWargaHaptic('selection');
     unlockSound();
@@ -1987,10 +1991,7 @@ function init() {
   // begin; a touch also brings them back after AppsWarga was put away.
   // (iOS lets sound start only on a touch's end or a click, so those too.)
   for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) {
-    document.addEventListener(type, () => {
-      if (!document.hidden) holdAmbience('hidden', false);
-      unlockSound();
-    }, { capture: true, passive: true });
+    document.addEventListener(type, unlockSound, { capture: true, passive: true });
   }
   renderSound();
   window.addEventListener('online', () => document.body.dataset.screen === 'read' && reading && renderReadButton());
@@ -2000,7 +2001,6 @@ function init() {
   });
   // The phone's own dialogs or the app going to the background stop the oral test listening.
   document.addEventListener('visibilitychange', () => {
-    holdAmbience('hidden', document.hidden);
     resetClockBase();
     if (document.hidden) {
       leftQuestion();
@@ -2014,7 +2014,6 @@ function init() {
   });
   addEventListener('resize', drawMapPath);
   window.addEventListener('appswargaDeactivated', () => {
-    holdAmbience('hidden', true);
     resetClockBase();
     leftQuestion();
     pauseListening();

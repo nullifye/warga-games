@@ -164,14 +164,7 @@
         <button type="button" class="switch-row" id="set-voice" role="switch" aria-checked="true">
           <span class="switch-text">
             <strong>Suara Guru</strong>
-            <small id="set-voice-hint">Guru bergumam perlahan semasa bercakap</small>
-          </span>
-          <span class="switch" aria-hidden="true"></span>
-        </button>
-        <button type="button" class="switch-row" id="set-ambience" role="switch" aria-checked="false">
-          <span class="switch-text">
-            <strong>Suasana</strong>
-            <small id="set-ambience-hint">Tiada bunyi latar</small>
+            <small id="set-voice-hint">Guru menyebut Syabas! atau Cuba lagi!</small>
           </span>
           <span class="switch" aria-hidden="true"></span>
         </button>
@@ -182,7 +175,7 @@
         Papan Markah
       </button>
 
-      <button type="button" class="app-version" id="btn-version" aria-label="Versi 1.3. Ketik untuk muat semula permainan.">Versi 1.3</button>
+      <button type="button" class="app-version" id="btn-version" aria-label="Versi 1.4. Ketik untuk muat semula permainan.">Versi 1.4</button>
     </section>
 
     <!-- Peta Juz 'Amma -->
@@ -192,9 +185,8 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <div class="bar-mid"><span class="bar-title">Peta Juz 'Amma</span><span class="bar-sub" id="map-sub"></span></div>
-        <button type="button" class="icon-btn hc-map-all" id="map-all" aria-label="Ujian dari seluruh Juz 'Amma">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
+        <!-- Said in words: an arrow alone left players asking what it was for. -->
+        <button type="button" class="hc-map-all" id="map-all" aria-label="Ujian bertulis dari seluruh Juz 'Amma">Ujian Juz</button>
       </header>
       <p class="hc-map-hint">Mula dari bawah: An-Nas, kemudian naik surah demi surah.</p>
       <div class="hc-map-scroll" id="map-scroll"><ol class="hc-map" id="map" aria-label="Surah Juz 'Amma"></ol></div>
@@ -224,6 +216,15 @@
         <button type="button" class="hc-action" id="surah-read"><span class="hc-action-ico" data-ico="book"></span><span><b>Baca &amp; Dengar</b><small>Baca ayat dan dengar bacaan qari</small></span></button>
         <button type="button" class="hc-action" id="surah-write"><span class="hc-action-ico" data-ico="pen"></span><span><b>Ujian Bertulis</b><small id="surah-write-hint">10 soalan</small></span></button>
         <button type="button" class="hc-action" id="surah-oral"><span class="hc-action-ico" data-ico="mic"></span><span><b>Ujian Lisan</b><small>Baca dari ingatan, Ustaz dengar</small></span></button>
+      </div>
+      <!-- Latihan: one kind of question on every ayah of the surah, first to last. -->
+      <div class="hc-drills" id="surah-drills">
+        <p class="hc-drills-head"><b>Latihan Seluruh Surah</b><small id="surah-drill-hint"></small></p>
+        <div class="hc-drills-row">
+          <button type="button" class="hc-drill" data-drill="isi"><b>Isi</b><small>Tempat kosong</small></button>
+          <button type="button" class="hc-drill" data-drill="susun"><b>Susun</b><small>Perkataan ayat</small></button>
+          <button type="button" class="hc-drill" data-drill="tulis"><b>Tulis</b><small>Taip setiap ayat</small></button>
+        </div>
       </div>
     </section>
 
@@ -270,6 +271,7 @@
         <span class="hc-combo" id="combo" hidden></span>
       </div>
       <div class="hc-work" id="work">
+        <p class="hc-q-text" id="qask" hidden></p>
         <div class="hc-qcard" id="qcard"></div>
         <!-- No data-press: the options can scroll, so a tap counts as the finger lifts without moving
              (shared/touch-buttons.js), never as it lands to start a scroll. -->
@@ -414,10 +416,12 @@
     <!-- autofocus: opening, the focus (and the scroll) goes to the title, not the credits' link
          or Faham! at the bottom of a long list. -->
     <h2 tabindex="-1" autofocus>Cara Bermain</h2>
+    <!-- Only this scrolls: the title and Faham! stay in place. -->
+    <div class="hc-help-body">
     <ol class="help-list">
       <li>Pilih <b>Ustaz</b> atau <b>Ustazah</b>, dan tahap: <b>Mudah</b>, <b>Sederhana</b> atau <b>Mahir</b>.</li>
       <li><b>Ujian Bertulis</b>: jawab 10 soalan sebelum masa tamat.</li>
-      <li><b>Markah</b>: 10 setiap soalan, 15 untuk soalan maksud. Gred: <b>Mumtaz</b> 90+, <b>Jayyid Jiddan</b> 80+, <b>Jayyid</b> 65+, <b>Maqbul</b> 50+.</li>
+      <li><b>Markah</b>: 10 setiap soalan, 15 untuk soalan maksud dan soalan menaip tulisan Arab. Gred: <b>Mumtaz</b> 90+, <b>Jayyid Jiddan</b> 80+, <b>Jayyid</b> 65+, <b>Maqbul</b> 50+.</li>
       <li><b>Mata</b> lebih banyak jika tahap lebih sukar, jawab cepat, dan betul berturut-turut. <b>Langkau</b> menolak markah, jadi cubalah jawab dahulu!</li>
       <li><b>⏸ Rehat</b>: jam berhenti. Sambung sekarang, atau kemudian dari laman utama.</li>
       <li><b>Ujian Lisan</b>: baca surah dari ingatan. Perkataan menyala apabila dibaca betul (tajwid tidak disemak).</li>
@@ -425,6 +429,7 @@
       <li><b>Cabaran Harian</b>: 10 soalan yang sama untuk semua pemain, satu cubaan sehari.</li>
     </ol>
     <p class="hc-credit">Teks al-Quran: <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil.net</a> (CC BY 3.0, tanpa pengubahsuaian). Bacaan: Mishary Rashid Alafasy (everyayah.com). Maksud: Abdullah Muhammad Basmeih, Tafsir Pimpinan Ar-Rahman (melalui Tanzil.net, untuk kegunaan bukan komersial). Fon: Amiri Quran (SIL Open Font License).</p>
+    </div>
     <div class="dialog-actions">
       <button type="button" class="btn btn-primary" id="help-close">Faham!</button>
     </div>

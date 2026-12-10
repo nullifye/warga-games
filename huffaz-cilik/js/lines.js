@@ -34,6 +34,7 @@ export const LINES = {
   ],
   ask: {
     sambung: ['Cuba sambung ayat ini. Apa ayat seterusnya?', 'Selepas ayat ini, ayat apa pula?'],
+    sebelum: ['Ayat apa pula sebelum ayat ini?', 'Cuba ingat, ayat sebelum ini apa?'],
     dengar: ['Dengar baik-baik. Apa ayat seterusnya?', 'Cuba dengar, kemudian sambung ayatnya.'],
     teka: ['Ayat ini dari surah mana?', 'Cuba teka, ini Surah apa?'],
     isi: ['Ada satu perkataan hilang. Boleh lengkapkan?', 'Lengkapkan ayat ini ya.'],
@@ -44,11 +45,12 @@ export const LINES = {
     maksud: ['Apa maksud ayat ini?', 'Cuba pilih maksud ayat ini.'],
     tulis: ['Cuba tulis ayat seterusnya.', 'Tulis ayat itu dengan papan kekunci ya.'],
   },
-  betul: ['MasyaAllah, tepat!', 'Betul! Bagus sekali.', 'Alhamdulillah, betul!', 'Hebat, ingatan yang kuat!'],
-  kombo: ['{n} betul berturut-turut! Teruskan!', 'MasyaAllah, {n} kali betul!'],
-  separa: ['Hampir betul! Sikit lagi.', 'Bagus, sebahagiannya betul.'],
-  salah: ['Tak apa, kita ulang sama-sama.', 'Belum tepat. Lihat jawapan yang betul ya.', 'Tak apa, cuba ingat lagi lain kali, insya-Allah.'],
-  cubaLagi: ['Cuba sekali lagi.', 'Hmm, fikir sekali lagi.'],
+  // After an answer, the words before the first '!', ',' or '.' are said aloud too (sayAloud).
+  betul: ['Syabas! MasyaAllah, tepat.', 'Tahniah, betul!', 'Betul! Bagus sekali.'],
+  kombo: ['Syabas! {n} betul berturut-turut.', 'Tahniah! {n} kali betul, teruskan.'],
+  separa: ['Sikit lagi! Sebahagiannya betul.', 'Kamu boleh! Hampir betul.'],
+  salah: ['Cuba lagi! Lihat jawapan yang betul ya.', 'Kamu boleh! Kita ulang sama-sama.', 'Sikit lagi! Ingat jawapan ini, insya-Allah.'],
+  cubaLagi: ['Cuba lagi! Kamu boleh.', 'Sikit lagi! Fikir sekali lagi.'],
   cepat: ['Cepat sikit…', 'Masa hampir habis!'],
   masaTamat: ['Masa tamat. Ini jawapannya.', 'Alamak, masa dah habis. Tengok jawapannya ya.'],
   sambung: [

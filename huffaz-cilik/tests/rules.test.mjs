@@ -296,8 +296,11 @@ test('questions on meaning are worth 15 marks and 1.5 times the points, never mo
   assert.equal(s.outOf, 25);
   assert.equal(s.pct, 60);
   assert.equal(pointsFor({ part: 1, level: 'sederhana', left: 0, limit: 20, streak: 1, weight: MEANING_WEIGHT }), 60);
-  // Asked only where the level's worth times the weight stays within Mahir's: the board limits hold.
-  for (const kind of ['maksud', 'padan']) for (const level of TYPES[kind].levels) {
-    assert.ok(LEVEL_X[level] * MEANING_WEIGHT <= LEVEL_X.mahir, `${kind} on ${level}`);
-  }
+  // Typed in Arabic: 15 marks too; a Rumi name or a number stays 10.
+  assert.equal(weightOf({ type: 'tulis', input: 'type', script: 'ar' }), MEANING_WEIGHT);
+  assert.equal(weightOf({ type: 'teka', input: 'type', script: 'latin' }), 1);
+  assert.equal(weightOf({ type: 'bilangan', input: 'type', script: 'digits' }), 1);
+  // On Mahir the points stay at Mahir's worth, so the board limits hold.
+  assert.equal(pointsFor({ part: 1, level: 'mahir', left: 0, limit: 20, streak: 1, weight: MEANING_WEIGHT }), 60);
+  for (const level of LEVELS) assert.ok(pointsFor({ part: 1, level, left: 1, limit: 1, streak: 9, x: 1.25, weight: MEANING_WEIGHT }) <= MAX_EACH, level);
 });

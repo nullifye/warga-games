@@ -2,7 +2,7 @@
 // seeds; the same seed gives the same round.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeRound, TYPES, typesFor, ORDER, surahOf } from '../js/bank.js';
+import { makeRound, makeDrill, TYPES, typesFor, ORDER, surahOf } from '../js/bank.js';
 import { LEVELS, ROUND, judgeName } from '../js/rules.js';
 import { judgeWord, tokenize, align, words, letters } from '../js/arabic.js';
 import { MAKSUD } from '../js/terjemahan.js';
@@ -99,8 +99,11 @@ test('the same seed gives the same round', () => {
 });
 
 test('kinds that need the meanings or the network are left out without them', () => {
-  assert.ok(!typesFor('mudah', {}).includes('maksud'));
-  assert.ok(typesFor('mudah', { maksud: MAKSUD }).includes('maksud'));
+  assert.ok(!typesFor('sederhana', {}).includes('maksud'));
+  assert.ok(typesFor('sederhana', { maksud: MAKSUD }).includes('maksud'));
+  // Tafsir is never on Mudah, meanings or not.
+  assert.ok(!typesFor('mudah', { maksud: MAKSUD }).includes('maksud'));
+  assert.ok(makeRound({ seed: 3, level: 'mudah', scope: [], maksud: MAKSUD }).every((q) => !q.meaning && q.type !== 'maksud'));
   assert.ok(!typesFor('sederhana', {}).includes('dengar'));
   assert.ok(typesFor('sederhana', { online: true }).includes('dengar'));
   const round = makeRound({ seed: 5, level: 'sederhana', scope: [], maksud: null, online: false });
@@ -150,4 +153,20 @@ test("Isi Tempat Kosong on Mudah takes its wrong options from across the juz, no
   }
   // Under the old pool (the first 400 words), An-Nas's options came from a handful of surahs only.
   assert.ok(from.size >= 20, `options from ${from.size} surahs`);
+});
+
+test('a drill goes through the whole surah, ayah by ayah, in order', () => {
+
+  for (const no of [78, 103, 112, 114]) for (const level of ['mudah', 'sederhana', 'mahir']) {
+    const n = surahOf(no).ayat.length;
+    const tulis = makeDrill({ seed: 1, level, no, kind: 'tulis' });
+    assert.deepEqual(tulis.map((q) => q.ayah), Array.from({ length: n }, (_, i) => i + 1), `tulis ${no}`);
+    for (const kind of ['isi', 'susun']) {
+      const qs = makeDrill({ seed: 1, level, no, kind });
+      assert.ok(qs.length >= Math.min(2, n), `${kind} ${no} ${level}`);
+      const ayat = qs.map((q) => q.ayah);
+      assert.deepEqual(ayat, [...ayat].sort((a, b) => a - b));
+      assert.ok(qs.every((q) => q.surah === no && q.type === kind));
+    }
+  }
 });
