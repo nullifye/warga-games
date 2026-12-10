@@ -3,12 +3,15 @@
    ticket (a console card: the address or access list in monospace), the choices, and the
    result's extra rows. */
 
-/* ---------- the terminal look ----------
-   A phosphor terminal: green on black, a monospace font, a faint glow and scan lines. Set on body,
-   not :root, so it also holds inside AppsWarga, whose theme is set on <html> (theme-boot.js,
-   appswarga.js): a token set on body wins for everything inside it. Always dark, so color-scheme
-   too. The cable colours on a wiring ticket stay as they are: they tell the cables apart. */
-body {
+/* ---------- the terminal look (Tetapan: Tema terminal, on unless switched off) ----------
+   A phosphor terminal: green on black, a monospace font, a faint glow and scan lines, while <html>
+   has the class sn-terminal (set before the first paint by the script in index.html, then by
+   renderSettings). The tokens go on body, not :root, so they also hold inside AppsWarga, whose
+   theme is set on <html> (theme-boot.js, appswarga.js): a token set on body wins for everything
+   inside it. Always dark, so color-scheme too. Switched off, the game wears the shared theme (light,
+   dark, or AppsWarga's) like the other games. The cable colours on a wiring ticket stay as they
+   are in both: they tell the cables apart. */
+.sn-terminal body {
   --bg: #000000;
   --bg-2: #030d06;
   --surface: #031008;
@@ -38,7 +41,7 @@ body {
   text-shadow: 0 0 5px rgba(43, 255, 107, 0.28);
 }
 /* Scan lines over everything, too faint to get in the way; taps go through them. */
-body::after {
+.sn-terminal body::after {
   content: '';
   position: fixed;
   inset: 0;
@@ -46,7 +49,7 @@ body::after {
   z-index: 50;
   background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, 0.16) 2px 3px);
 }
-.btn-primary, .btn-gold, .sn-ticket-type, .sn-combo { text-shadow: none; } /* dark text on a light fill: no glow */
+.sn-terminal :is(.btn-primary, .btn-gold, .sn-ticket-type, .sn-combo) { text-shadow: none; } /* dark text on a light fill: no glow */
 
 /* ---------- home ---------- */
 .sn-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
@@ -94,31 +97,48 @@ body::after {
 .sn-bonus i { display: block; height: 100%; width: calc(var(--left, 1) * 100%); background: var(--primary); border-radius: inherit; transition: width 0.1s linear; }
 .sn-bonus.low i { background: var(--gold); }
 
-/* The ticket: a console card, dark whatever the theme. */
+/* The ticket: a console card, dark whatever the theme. Its own colours (--tk-*): navy, with a colour
+   for each type, in the normal theme; black and green in the terminal look. */
 .sn-ticket {
+  --tk-bg: #0f1c2e; --tk-edge: transparent; --tk-ink: #e2e8f0; --tk-dim: #94a3b8; --tk-muted: #64748b;
+  --tk-prompt: #ffffff; --tk-code: #07111e; --tk-note: #13263d; --tk-packet: color-mix(in srgb, #f97316 18%, #07111e);
+  --tk-badge: #38bdf8; --tk-badge-ink: #0f1c2e; --tk-accent: #4ade80; --tk-hit: #facc15; --tk-hit-ink: #ffffff;
+  --tk-dev: #1e3a5f; --tk-dev-edge: #38bdf8; --tk-slot-edge: #475569; --tk-jack: #07111e; --tk-pending: #3a2c00;
+  --tk-led-off: #1e293b; --tk-led-on: #4ade80;
   position: relative;
-  background: #000;
-  color: var(--ink);
-  border: 1px solid var(--line);
+  background: var(--tk-bg);
+  color: var(--tk-ink);
+  border: 1px solid var(--tk-edge);
   border-radius: var(--radius);
   padding: 14px 14px 16px;
   box-shadow: var(--shadow);
 }
+.sn-ticket[data-type='firewall'] { --tk-badge: #f97316; }
+.sn-ticket[data-type='config'] { --tk-badge: #a78bfa; }
+.sn-ticket[data-type='pasang'] { --tk-badge: #4ade80; }
+.sn-ticket[data-type='diagnos'] { --tk-badge: #f472b6; }
+.sn-terminal .sn-ticket {
+  --tk-bg: #000; --tk-edge: var(--line); --tk-ink: var(--ink); --tk-dim: var(--ink-2); --tk-muted: var(--muted);
+  --tk-prompt: var(--primary-2); --tk-code: var(--bg-2); --tk-note: var(--surface-2); --tk-packet: var(--surface-2);
+  --tk-badge: var(--primary); --tk-badge-ink: #000; --tk-accent: var(--primary-2); --tk-hit: var(--gold); --tk-hit-ink: var(--gold-2);
+  --tk-dev: #04170b; --tk-dev-edge: var(--primary); --tk-slot-edge: var(--line); --tk-jack: #020a05;
+  --tk-led-off: #0a2414; --tk-led-on: #5cff8f;
+}
 .sn-ticket.in { animation: sn-in 0.25s ease-out; }
 @keyframes sn-in { from { transform: translateX(14px); opacity: 0; } }
-.sn-ticket-head { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: var(--ink-2); margin-bottom: 8px; min-width: 0; }
-.sn-ticket-type { font-weight: 700; color: #000; background: var(--primary); border-radius: 6px; padding: 1px 8px; flex: none; }
+.sn-ticket-head { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: var(--tk-dim); margin-bottom: 8px; min-width: 0; }
+.sn-ticket-type { font-weight: 700; color: var(--tk-badge-ink); background: var(--tk-badge); border-radius: 6px; padding: 1px 8px; flex: none; }
 /* The symptom (config, diagnos) or the job (pasang) under the code, in plain words. */
 .sn-ticket[data-type='config'] .sn-packet,
 .sn-ticket[data-type='diagnos'] .sn-packet,
-.sn-ticket[data-type='pasang'] .sn-packet { font-family: inherit; white-space: normal; background: var(--surface-2); line-height: 1.45; }
+.sn-ticket[data-type='pasang'] .sn-packet { font-family: inherit; white-space: normal; background: var(--tk-note); line-height: 1.45; }
 .sn-ticket-from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sn-prompt { margin: 0 0 10px; font-size: 1.05rem; line-height: 1.35; font-weight: 700; color: var(--primary-2); }
+.sn-prompt { margin: 0 0 10px; font-size: 1.05rem; line-height: 1.35; font-weight: 700; color: var(--tk-prompt); }
 .sn-code {
   margin: 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: var(--bg-2);
+  background: var(--tk-code);
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   font-size: clamp(0.68rem, 3.3vw, 0.92rem);
   line-height: 1.6;
@@ -127,13 +147,13 @@ body::after {
 }
 .sn-ticket[data-type='subnet'] .sn-code { font-size: clamp(1.05rem, 5.4vw, 1.4rem); text-align: center; }
 .sn-line { display: block; padding: 0 4px; border-radius: 4px; }
-.sn-line.implicit { color: var(--muted); font-style: italic; }
-.sn-line.hit { background: color-mix(in srgb, var(--gold) 28%, transparent); color: var(--gold-2); }
+.sn-line.implicit { color: var(--tk-muted); font-style: italic; }
+.sn-line.hit { background: color-mix(in srgb, var(--tk-hit) 28%, transparent); color: var(--tk-hit-ink); }
 .sn-packet {
   margin: 10px 0 0;
   padding: 8px 12px;
   border-radius: 10px;
-  background: var(--surface-2);
+  background: var(--tk-packet);
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   font-size: clamp(0.72rem, 3.4vw, 0.92rem);
   overflow-x: auto;
@@ -145,7 +165,7 @@ body::after {
   top: 10px;
   right: 12px;
   font-weight: 800;
-  color: var(--primary-2);
+  color: var(--tk-accent);
   animation: sn-float 0.6s ease-out forwards;
   pointer-events: none;
 }
@@ -192,22 +212,24 @@ body::after {
 .sn-ticket[data-type='pasang'] .sn-packet,
 .sn-ticket[data-type='diagnos'] .sn-packet { white-space: pre-line; } /* the user's words, then the lab's settings */
 .sn-code[hidden], .sn-wire[hidden] { display: none; }
-.sn-wire-board { display: block; width: 100%; height: auto; margin-top: 10px; border-radius: 10px; background: var(--bg-2); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-.sn-wire-dev { fill: #04170b; stroke: var(--primary); stroke-opacity: 0.4; }
-.sn-wire-board text { text-anchor: middle; dominant-baseline: central; pointer-events: none; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; paint-order: stroke; stroke: var(--bg-2); stroke-width: 3px; }
-.sn-wire-name { font-size: 11px; fill: var(--ink); stroke: #04170b; }
-.sn-wire-label { font-size: 10px; fill: var(--ink-2); stroke-width: 3.5px; }
+.sn-wire-board { display: block; width: 100%; height: auto; margin-top: 10px; border-radius: 10px; background: var(--tk-code); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.sn-wire-dev { fill: var(--tk-dev); stroke: var(--tk-dev-edge); stroke-opacity: 0.4; }
+.sn-wire-board text { text-anchor: middle; dominant-baseline: central; pointer-events: none; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; paint-order: stroke; stroke: var(--tk-code); stroke-width: 3px; }
+.sn-wire-name { font-size: 11px; fill: var(--tk-ink); stroke: var(--tk-dev); }
+.sn-wire-label { font-size: 10px; fill: var(--tk-dim); stroke-width: 3.5px; }
 .sn-wire-casing { fill: none; stroke: #000; stroke-width: 8; stroke-linecap: round; opacity: 0.85; }
 .sn-wire-cable { fill: none; stroke-width: 4; stroke-linecap: round; }
 .sn-wire-cable.roll { stroke-dasharray: 6 4; }
 .sn-wire-port { cursor: pointer; outline: none; }
-.sn-wire-jack { stroke: var(--ink-2); stroke-width: 1; }
+.sn-wire-jack { stroke: var(--tk-dim); stroke-width: 1; }
+.sn-wire-jack.empty { fill: var(--tk-jack); }
+.sn-wire-jack.pending { fill: var(--tk-pending); }
 .sn-wire-port[aria-pressed='true'] .sn-wire-jack,
 .sn-wire-port:focus-visible .sn-wire-jack { stroke: var(--gold); stroke-width: 2; }
-.sn-wire-slot { fill: #000; stroke: var(--line); stroke-width: 0.8; }
+.sn-wire-slot { fill: #000; stroke: var(--tk-slot-edge); stroke-width: 0.8; }
 .sn-wire-plug { fill: rgba(0, 0, 0, 0.35); }
-.sn-wire-led { fill: #0a2414; }
-.sn-wire-led.on { fill: #5cff8f; }
+.sn-wire-led { fill: var(--tk-led-off); }
+.sn-wire-led.on { fill: var(--tk-led-on); }
 .sn-wire-ring { fill: none; stroke: var(--gold); stroke-width: 2; animation: sn-ring 0.9s ease-in-out infinite alternate; }
 @keyframes sn-ring { from { opacity: 0.3; } to { opacity: 1; } }
 .sn-wire-hit { fill: transparent; }

@@ -51,7 +51,7 @@ function toast(msg) {
 }
 
 function settings() {
-  const s = { level: 'mudah', type: 'campur', sound: true, ...storeGet(K.settings, {}) };
+  const s = { level: 'mudah', type: 'campur', sound: true, terminal: true, ...storeGet(K.settings, {}) };
   if (!LEVELS[s.level]) s.level = 'mudah';
   if (!TYPES[s.type]) s.type = 'campur';
   return s;
@@ -116,6 +116,21 @@ function renderSettings() {
   $('#type-hint').textContent = TYPES[s.type].hint;
   $('#set-sound').setAttribute('aria-checked', String(s.sound));
   $('#set-sound-hint').textContent = s.sound ? 'Kesan bunyi' : 'Senyap';
+  applyTheme(s.terminal);
+  $('#set-theme').setAttribute('aria-checked', String(s.terminal));
+  $('#set-theme-hint').textContent = s.terminal ? 'Hijau atas hitam, seperti konsol' : 'Tema biasa permainan';
+}
+
+/**
+ * The terminal look (green on black) or the game's normal theme: a class on <html> that
+ * css/syif-noc.css keys on. index.html sets it before the first paint from the same setting, so
+ * this only matters when the switch is pressed. The phone's top bar follows (AppsWarga sets its own).
+ */
+function applyTheme(terminal) {
+  document.documentElement.classList.toggle('sn-terminal', terminal);
+  if (!document.documentElement.classList.contains('in-appswarga')) {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', terminal ? '#000000' : '#1e3a5f');
+  }
 }
 
 function saveSetting(key, value) {
@@ -589,7 +604,9 @@ function renderWire() {
     if (pending) svg('rect', { x: x - 15, y: y - 12, width: 30, height: 24, rx: 6, class: 'sn-wire-ring' }, g);
     // An RJ45 socket: the jack (the cable's colour once a plug is in), its opening with the latch
     // notch, and its link light, lit with a cable in.
-    svg('rect', { x: x - 11, y: y - 8, width: 22, height: 16, rx: 3, class: 'sn-wire-jack', fill: used ? CABLE_COLOUR[used.cable] : pending ? '#3a2c00' : '#020a05' }, g);
+    // An empty jack's fill comes from the theme (CSS); a plugged one is its cable's colour.
+    svg('rect', { x: x - 11, y: y - 8, width: 22, height: 16, rx: 3, class: `sn-wire-jack${used ? '' : pending ? ' pending' : ' empty'}`,
+      ...(used ? { fill: CABLE_COLOUR[used.cable] } : {}) }, g);
     svg('path', { d: `M${x - 6} ${y + 5}V${y - 2}H${x - 2.5}V${y - 4.5}H${x + 2.5}V${y - 2}H${x + 6}V${y + 5}Z`, class: used ? 'sn-wire-plug' : 'sn-wire-slot' }, g);
     svg('circle', { cx: x + 8.3, cy: y - 5.2, r: 1.5, class: `sn-wire-led${used ? ' on' : ''}` }, g);
     // The label on the side away from the cable.
@@ -884,6 +901,7 @@ function init() {
   for (const b of document.querySelectorAll('.sn-pick [data-level]')) b.addEventListener('click', () => saveSetting('level', b.dataset.level));
   for (const b of document.querySelectorAll('.sn-pick [data-type]')) b.addEventListener('click', () => saveSetting('type', b.dataset.type));
   $('#set-sound').addEventListener('click', () => { saveSetting('sound', !settings().sound); unlockSound(); playSound('tap'); });
+  $('#set-theme').addEventListener('click', () => saveSetting('terminal', !settings().terminal));
 
   $('#btn-daily').addEventListener('click', () => go('harian'));
   $('#btn-free').addEventListener('click', () => go('bebas'));

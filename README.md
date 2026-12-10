@@ -138,7 +138,7 @@ The hub's `supabase/arked.sql` explains each limit; keep it in step with any sco
 | Teka Negara | 300,000 | 2,500 |
 | Huffaz Cilik | 1,650 | 200 |
 | Hikayat Warga | 30,000 | 1,000 |
-| Syif NOC | 2,160 | 150 |
+| Syif NOC | 2,400 | 150 |
 | Guru Vokal | 1,600 | 30 |
 | Cantum | 20,000 | 500 |
 
@@ -1795,6 +1795,12 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   answer on the finger's lift, not as it lands (no `data-press`): a long ticket scrolls. The
   wiring ports are SVG, outside `shared/touch-buttons.js`, so they do the same themselves: a tap
   counts on the lift, and the click after it (which would land on the redrawn port) is swallowed.
+- Two looks, picked under Tetapan, **Tema terminal**: on (the default), a phosphor terminal, green
+  on black in a monospace font with faint scan lines; off, the shared theme like the other games
+  (light, dark or AppsWarga's), with a navy ticket card and a colour for each ticket type. A class
+  on `<html>` (`sn-terminal`), set before the first paint by a line in `index.html` from the saved
+  setting; the ticket card and wiring drawing take their colours from `--tk-*` tokens on
+  `.sn-ticket`. The cable colours are the same in both.
 - Next in the plan: a "living campus" mode that reuses these engines on one network that grows.
 ## Guru Vokal
 

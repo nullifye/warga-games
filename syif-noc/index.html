@@ -7,6 +7,8 @@
   <meta name="description" content="Syif NOC: selesaikan tiket rangkaian kampus. Kira subnet, baca ACL firewall, konfigurasi router dan switch, pasang kabel, diagnos aduan pengguna. Cabaran Harian dan Main Bebas.">
   <meta name="theme-color" content="#000000">
   <script src="../shared/theme-boot.js"></script>
+  <!-- The terminal look (Tetapan: Tema terminal, on unless switched off), before the first paint. -->
+  <script>try { if (JSON.parse(localStorage.getItem('sn.settings'))?.terminal !== false) document.documentElement.classList.add('sn-terminal'); } catch (e) { document.documentElement.classList.add('sn-terminal'); }</script>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -116,6 +118,10 @@
           <span class="switch-text"><strong>Bunyi</strong><small id="set-sound-hint">Kesan bunyi</small></span>
           <span class="switch" aria-hidden="true"></span>
         </button>
+        <button type="button" class="switch-row" id="set-theme" role="switch" aria-checked="true">
+          <span class="switch-text"><strong>Tema terminal</strong><small id="set-theme-hint">Hijau atas hitam, seperti konsol</small></span>
+          <span class="switch" aria-hidden="true"></span>
+        </button>
       </div>
 
       <dl class="puzzle-home-stats sn-stats">
@@ -129,7 +135,7 @@
         Papan Markah
       </button>
 
-      <button type="button" class="app-version" id="btn-version" aria-label="Versi 1.2. Ketik untuk muat semula permainan.">Versi 1.2</button>
+      <button type="button" class="app-version" id="btn-version" aria-label="Versi 1.3. Ketik untuk muat semula permainan.">Versi 1.3</button>
     </section>
 
     <!-- Permainan: the ticket queue -->
