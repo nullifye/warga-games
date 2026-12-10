@@ -112,9 +112,9 @@ function murmur() {
 
 const talk = { onTalk: teacher.talk, onSyllable: murmur };
 
-/** After an answer the teacher says its opening words aloud ("Syabas!", "Cuba lagi"), when the phone can. */
+/** After an answer the teacher says the line's opening words aloud ("Syabas, kamu betul!"). */
 function sayAloud(text) {
-  if (voiceOn) speak(text.split(/[!,.]/)[0], guruNow);
+  if (voiceOn) speak(text, guruNow);
 }
 const bubbles = {
   home: createBubble($('#home-bubble'), talk),
@@ -204,7 +204,7 @@ function renderSound() {
   const vo = $('#set-voice');
   vo.setAttribute('aria-checked', String(talk));
   vo.setAttribute('aria-disabled', String(!on));
-  $('#set-voice-hint').textContent = !on ? 'Hidupkan Bunyi dahulu' : talk ? 'Guru menyebut Syabas! atau Cuba lagi!' : 'Guru bercakap tanpa bunyi';
+  $('#set-voice-hint').textContent = !on ? 'Hidupkan Bunyi dahulu' : talk ? 'Guru menyebut "Syabas!" atau "Cuba lagi!"' : 'Guru bercakap tanpa bunyi';
   voiceOn = talk;
   setMuted(!on);
 }
@@ -1194,7 +1194,9 @@ function tickClock() {
     if (!r.clock.warned) {
       r.clock.warned = true;
       teacher.pose('think');
-      bubbles.game.say(line(LINES.cepat));
+      // Under the question, not in its place: the question stays in the bubble to the end.
+      bubbles.game.finish();
+      $('#game-bubble .hc-say-extra').replaceChildren(h('span', 'hc-hurry', line(LINES.cepat)));
     }
     if (whole !== r.clock.lastTick) {
       r.clock.lastTick = whole;
@@ -1290,7 +1292,11 @@ function finishQuestion(answer) {
     $('#qcard').append(h('p', 'hc-q-ask', `Jawapan: Surah ${nameOf(q.reveal.name)}`));
     $('#q-where')?.replaceWith(whereLabel({ no: q.surah, ayah: q.show?.ayah?.[1] }));
   }
-  if (q.type === 'bilangan' && part < 1) $('#qcard').append(h('p', 'hc-q-ask', `Jawapan: ${q.answers[0]} ayat`));
+  if (q.type === 'bilangan') {
+    // The surah itself, its ayat numbered: the answer to see, rather than an empty screen.
+    $('#qcard').append(whereLabel({ no: q.surah }), h('p', 'hc-q-count', `${q.answers[0]} ayat`),
+      ...surahOf(q.surah).ayat.map((_, i) => ayahLine(q.surah, i + 1)));
+  }
   let said;
   if (answer.skip) {
     said = line(LINES.langkau, { n: Math.round(-SKIP_PART * marksOf(q)) });

@@ -3,8 +3,9 @@
 // wrong one, a soft tick in the last seconds, and a rising chime at the end. No music.
 //
 // The teacher's voice, as soft: a murmur of syllables while their words are typed out (as a
-// comic's speech bubble "speaks"), and a few words said aloud after an answer (Syabas!, Cuba
-// lagi!) in the phone's own Malay voice. Both stay away while the qari recites.
+// comic's speech bubble "speaks"), and a few words said aloud after an answer ("Syabas, kamu
+// betul!", "Cuba lagi, kamu boleh!"), from small files made once with an open Malay voice
+// (tools/huffaz-voice.py). Both stay away while the qari recites.
 let ctx = null;
 let muted = false;
 let quiet = false;
@@ -20,7 +21,7 @@ export function unlockSound() {
     if (AC) ctx = new AC();
   }
   if (ctx?.state === 'suspended') ctx.resume().catch(() => {});
-  globalThis.speechSynthesis?.getVoices(); // Chrome lists its voices only once asked
+  if (ctx) WORDS.forEach(loadWords); // fetched ahead, so the first answer's words come at once
 }
 
 function tone(wave, notes, gain, length, delay = 0) {
@@ -97,30 +98,44 @@ export function voice(who = 'ustaz') {
   osc.stop(at + 0.1);
 }
 
-/** The phone's Malay voice, else Indonesian (close enough for Syabas and Cuba lagi), else none. */
-function malayVoice() {
-  const all = globalThis.speechSynthesis?.getVoices() ?? [];
-  return all.find((v) => /^ms/i.test(v.lang)) ?? all.find((v) => /^id/i.test(v.lang)) ?? null;
+// ---------- the teacher's words aloud ----------
+
+/** audio/guru/<word>.mp3, each named for the first word of the line it goes with (lines.js). */
+const WORDS = ['syabas', 'tahniah', 'jawapan', 'cuba', 'kamu', 'sikit'];
+/** One voice for both: slower and lower for the ustaz, faster and higher for the ustazah. */
+const WORDS_RATE = { ustaz: 0.92, ustazah: 1.18 };
+const buffers = new Map(); // word → Promise of its AudioBuffer (null if it can't be had)
+let saying = null; // { src, until }
+
+function loadWords(word) {
+  if (!buffers.has(word)) {
+    buffers.set(word, fetch(new URL(`../audio/guru/${word}.mp3`, import.meta.url))
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((data) => ctx.decodeAudioData(data))
+      .catch(() => {
+        buffers.delete(word); // offline for now: tried again next time
+        return null;
+      }));
+  }
+  return buffers.get(word);
 }
 
-/**
- * The teacher says a few words aloud, in their own pitch. False when they can't (muted, or the
- * phone has no Malay voice: AppsWarga's Android web view has none), so the murmur speaks instead.
- */
-export function speak(text, who = 'ustaz') {
-  if (muted || quiet) return false;
-  const v = malayVoice();
-  if (!v) return false;
-  const u = new SpeechSynthesisUtterance(text);
-  u.voice = v;
-  u.lang = v.lang;
-  u.pitch = who === 'ustazah' ? 1.3 : 0.8;
-  u.rate = 0.95;
-  u.volume = 0.8;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(u);
-  return true;
+/** The teacher says the opening words of `line` aloud, when it starts with one of WORDS. */
+export async function speak(line, who = 'ustaz') {
+  const word = line.match(/^\p{L}+/u)?.[0].toLowerCase();
+  if (!WORDS.includes(word) || muted || quiet || !ctx) return;
+  const buf = await loadWords(word);
+  if (!buf || muted || quiet || ctx.state !== 'running') return;
+  saying?.src.stop();
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = WORDS_RATE[who] ?? 1;
+  const g = ctx.createGain();
+  g.gain.value = 0.9;
+  src.connect(g).connect(ctx.destination);
+  src.start();
+  saying = { src, until: ctx.currentTime + buf.duration / src.playbackRate.value };
 }
 
 /** Whether the teacher is saying words aloud now (the murmur waits). */
-export const speaking = () => Boolean(globalThis.speechSynthesis?.speaking);
+export const speaking = () => Boolean(saying && ctx && ctx.currentTime < saying.until);

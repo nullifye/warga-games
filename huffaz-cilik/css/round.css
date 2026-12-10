@@ -110,6 +110,14 @@
   letter-spacing: 0.02em;
 }
 
+/* Bilangan Ayat answered: the count, large, over the surah's ayat. */
+.hc-q-count {
+  margin: 2px 0 6px;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--hc-green-2, #1b5e4a);
+}
+
 /* Alone on the card (Bilangan Ayat): no line under it. */
 .hc-q-where:last-child {
   margin-bottom: -4px;

@@ -1102,14 +1102,20 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   sides where her arms come out), over a slate-blue baju kurung: calm colours for the class.
 - **Sound**: besides the effects, the teacher murmurs while their words are typed out (a soft
   syllable on each vowel, at most one every 75 ms, pitched for the ustaz or the ustazah), and
-  after an answer says its opening words aloud: **Syabas!**, **Tahniah!** or **Betul!** when
-  right, **Cuba lagi!**, **Kamu boleh!** or **Sikit lagi!** when not (the words before the
-  first `!`, `,` or `.` of the bubble's line). That is the phone's own Malay voice (speech
-  synthesis, Indonesian if there is no Malay one), pitched for the teacher; a phone with neither
-  (AppsWarga's Android web view has none) gets the murmur only. No background sound and no
-  music. The effects follow the **Bunyi** switch, the teacher's voice the **Suara Guru** switch
+  after an answer says the bubble line's opening aloud: "Syabas, kamu betul!", "Tahniah, kamu
+  betul!" or "Jawapan kamu betul!" when right, "Cuba lagi, kamu boleh!", "Kamu boleh, cuba
+  lagi!" or "Sikit lagi, cuba lagi!" when not. Six small files (`audio/guru/`, about 50 KB in
+  all), made once with Meta's open Malay voice, MMS-TTS (`facebook/mms-tts-zlm`, CC BY-NC 4.0,
+  free for non-commercial use with credit, as Cara Bermain gives) by `tools/huffaz-voice.py`;
+  each phrase was checked with a speech recogniser (Whisper, Malay), which heard it word for
+  word. A lone word ("Syabas!") the voice says unclearly, hence short phrases. They play through
+  WebAudio (so inside AppsWarga and offline too), a little slower for the ustaz and faster
+  (higher) for the ustazah; a line that doesn't start with one of them is not voiced. No
+  background sound and no music. The effects follow the **Bunyi** switch, the teacher's voice the **Suara Guru** switch
   under it. They start on the first touch (browsers require one) and keep away while the qari
   recites; the murmur never plays while the microphone listens or the teacher speaks aloud.
+- In the last 5 seconds "Masa hampir habis!" shows under the question in the bubble, not in its
+  place: the question stays in sight to the end.
 - **Ujian Bertulis**: 10 questions on one surah (its card), the surahs due for review, or the
   whole Juz (the map's **Ujian**: 10 questions at random from all 37 surahs, a new set each
   time, at the player's level, with the 25% bonus). Three levels: **Mudah** (choices, a second try at half
@@ -1136,7 +1142,9 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   `MAX_POINTS`.
 - The question is said once, by the teacher, in the bubble (the bank's `ask`), not again under
   it. The surah's card is there only with an ayah to show (its surah and number on top), so
-  Bilangan Ayat or the first ayah to write have none; a 15-mark question has a small tag over it.
+  Bilangan Ayat has none until answered, when it shows the count and the whole surah, its ayat
+  numbered; the first ayah to write shows as dots, one for each word. A 15-mark question has a
+  small tag over it.
   A whole ayah is typed into a box that wraps and grows, kept in sight above the keyboard.
 - Each question's card starts with the surah it is on and the ayah shown, in Rumi and Arabic
   (`Surah Al-Fil · Ayat 3 … سورة الفيل`). Not on Teka Surah, whose surah is the answer (`Surah ?`,

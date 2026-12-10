@@ -276,7 +276,8 @@ function tulis(ctx, no) {
   return {
     type: 'tulis', surah: no, ayah: a, input: 'type', script: 'ar', judge: 'ayah',
     ask: a > 1 ? 'Tulis ayat selepas ayat ini.' : `Tulis ayat pertama Surah ${nameOf(no)}.`,
-    show: a > 1 ? { ayah: [no, a - 1], cue: true } : {},
+    // The first ayah has none before it: its words show as dots, as many as there are to type.
+    show: a > 1 ? { ayah: [no, a - 1], cue: true } : { ayah: [no, 1], part: [0, cWords(no, 1).length] },
     words: cWords(no, a), answers: [s.ayat[a - 1][1]], reveal: { ayah: [no, a] },
   };
 }
@@ -377,7 +378,7 @@ function drillTulis(ctx, no) {
     type: 'tulis', surah: no, ayah: a, input: 'type', script: 'ar', judge: 'ayah',
     ask: parts.length > 1 ? `Tulis ayat ${a}, bahagian ${i + 1} / ${parts.length}.`
       : a > 1 ? 'Tulis ayat selepas ayat ini.' : `Tulis ayat pertama Surah ${nameOf(no)}.`,
-    show: i > 0 ? { ayah: [no, a], part: [b, e], cue: true } : a > 1 ? { ayah: [no, a - 1], cue: true } : {},
+    show: i > 0 || a === 1 ? { ayah: [no, a], part: [b, e], cue: true } : { ayah: [no, a - 1], cue: true },
     part: [b, e], words: cw.slice(b, e), answers: [cw.slice(b, e).join(' ')], reveal: { ayah: [no, a] },
   }));
 }

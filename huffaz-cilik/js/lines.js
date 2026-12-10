@@ -32,12 +32,15 @@ export const LINES = {
     'Cabaran Harian! Sepuluh soalan, satu cubaan sahaja. Bismillah.',
     'Soalan hari ini sama untuk semua orang. Bismillah, kita mulakan.',
   ],
-  // After an answer, the words before the first '!', ',' or '.' are said aloud too (sayAloud).
-  betul: ['Syabas! MasyaAllah, tepat.', 'Tahniah, betul!', 'Betul! Bagus sekali.'],
+  // After an answer the teacher also says the line's opening aloud: a line that starts as one of
+  // the voiced phrases (audio/guru: "Syabas, kamu betul!", "Tahniah, kamu betul!", "Jawapan kamu
+  // betul!", "Cuba lagi, kamu boleh!", "Kamu boleh, cuba lagi!", "Sikit lagi, cuba lagi!") gets
+  // it, by its first word.
+  betul: ['Syabas, kamu betul! MasyaAllah.', 'Tahniah, kamu betul!', 'Jawapan kamu betul! Bagus sekali.'],
   kombo: ['Syabas! {n} betul berturut-turut.', 'Tahniah! {n} kali betul, teruskan.'],
   separa: ['Sikit lagi! Sebahagiannya betul.', 'Kamu boleh! Hampir betul.'],
-  salah: ['Cuba lagi! Lihat jawapan yang betul ya.', 'Kamu boleh! Kita ulang sama-sama.', 'Sikit lagi! Ingat jawapan ini, insya-Allah.'],
-  cubaLagi: ['Cuba lagi! Kamu boleh.', 'Sikit lagi! Fikir sekali lagi.'],
+  salah: ['Cuba lagi, kamu boleh! Lihat jawapan yang betul ya.', 'Kamu boleh, cuba lagi! Kita ulang sama-sama.', 'Sikit lagi, cuba lagi! Ingat jawapan ini, insya-Allah.'],
+  cubaLagi: ['Cuba lagi, kamu boleh!', 'Sikit lagi, cuba lagi!'],
   cepat: ['Cepat sikit…', 'Masa hampir habis!'],
   masaTamat: ['Masa tamat. Ini jawapannya.', 'Alamak, masa dah habis. Tengok jawapannya ya.'],
   sambung: [
