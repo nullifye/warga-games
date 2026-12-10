@@ -180,6 +180,13 @@ export const MAX_POINTS = Array.from({ length: ROUND }, (_, i) => bestAt(i + 1))
 export const MAX_PER_SEC = MAX_EACH / FASTEST_S;
 export const BOARD_LIMITS = { maxPoints: 1650, maxPerSec: 200 };
 
+/**
+ * A whole-surah drill (Latihan Seluruh Surah) counts on the board as one 10-question round: each
+ * question's points × ROUND ÷ the drill's questions (An-Naba' Sambung, 39, at about a quarter), so
+ * drilling a long surah isn't the way up the board. A drill of 10 or fewer is counted in full.
+ */
+export const drillX = (n) => Math.min(1, ROUND / Math.max(1, n));
+
 // ---------- the round ----------
 
 export const dailySeed = (date) => hashString(`${GAME_ID}:${date}`);

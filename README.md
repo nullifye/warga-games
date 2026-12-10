@@ -1139,9 +1139,10 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   so far (up to 3, the earlier ones faded) and the player picks the next from 4, to the end. No clock (and so no time bonus): a long surah takes its time.
   An ayah longer than 8 words (`PART_WORDS`) comes in even parts (`partsOf`: 15 words are 8 and
   7), each its own question: the card shows the words before the part, and the part's as dots;
-  Tulis's first part has the ayah before as its cue. Played, paused and recorded as a round; a
-  long surah's drill can earn more than a 10-question round, so the board is sent at most
-  `MAX_POINTS`.
+  Tulis's first part has the ayah before as its cue. Played, paused and recorded as a round. On
+  the board a drill counts as one 10-question round: each question's points × 10 ÷ the drill's
+  questions (`drillX`; An-Naba' Sambung, 39, at about a quarter, which the result says), so
+  drilling a long surah isn't the way up the board; a drill of 10 or fewer counts in full.
 - The question is said once, by the teacher, in the bubble (the bank's `ask`), not again under
   it. The surah's card is there only with an ayah to show (its surah and number on top), so
   Bilangan Ayat has none until answered, when it shows the count and the whole surah, its ayat
@@ -1216,12 +1217,15 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   none on Mudah) × the streak (×1.5 from 3 right in a row, ×2 from 6) × the round (`roundX`):
   ×1.25 for the whole Juz (Juz 'Amma, Cabaran Harian) and Ulang Kaji; the same surah(s) count
   in full twice a day, then ×0.5 (kept on the phone by surah set; the whole Juz is never
-  halved). A question on meaning earns ×1.5 (asked on Mudah and Sederhana only, so at most
-  Sederhana's ×2 × 1.5 = Mahir's ×3: the limits below hold). A skip is −4, −8 or −12 (×1.5 on
-  meaning). The answers open as soon as the question shows, while the
+  halved). A question on meaning or typed in Arabic earns ×1.5, but never past Mahir's ×3
+  (Sederhana's ×2 × 1.5 = 3; on Mahir it is worth more marks, not more points): the limits below
+  hold. A skip is −4, −8 or −12 (×1.5 on those, up to −12). A whole-surah drill has no time
+  bonus and is spread to a 10-question round's worth (`drillX`). The answers open as soon as the question shows, while the
   teacher is still asking; an answer before the clock starts keeps its whole time bonus. The
   result shows the round's multiplier in words ("Mata bonus 25% dari seluruh Juz 'Amma", "Mata
-  50% sahaja: kali ke-3 hari ini…") and how many surahs are hafal.
+  50% sahaja: kali ke-3 hari ini…", "Mata 26%: latihan 39 soalan dikira setara ujian 10
+  soalan") and how many surahs are hafal. Its **Betul** tile is the questions fully right (8/10);
+  the marks (95 / 105) are on the line under it.
 - Score limits: a question earns at most 20 × 3 × 1.3 × 2 × 1.25 = 195. A round's streak builds
   from the first answer (×1, ×1, ×1.5 three times, ×2 five times), so at most 1,609: **1,650**.
   195 in the fastest believable second a question (`FASTEST_S`: read, tap, Seterusnya; the game

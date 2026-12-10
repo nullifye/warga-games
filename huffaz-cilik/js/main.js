@@ -6,7 +6,7 @@ import {
   GAME_ID, ROUND, LEVELS, LEVEL_NAME, SOON_S, partFor, pointsFor, timeLimit, summary, combo,
   gradeFor, isHafal, starsFor, dueToday, updateSurah, updateStreak, streakNow, judgeName,
   dailySeed, dailyLevel, dueCount, SKIP_PART, oralCovered, roundX, scopeKey, autoCap,
-  weightOf, marksOf, isMeaning, MAX_POINTS,
+  weightOf, marksOf, isMeaning, drillX, REPEAT_FULL,
 } from './rules.js';
 import { makeRound, makeDrill, DRILLS, ORDER, surahOf, nameOf } from './bank.js';
 import { BASMALAH } from './juz30.js';
@@ -525,11 +525,12 @@ function startRound(opts) {
   }
   unlockSound();
   const questions = drill ? makeDrill({ seed, level, no: scope[0], kind: drill }) : makeRound({ seed, level, scope, maksud: MAKSUD, online });
-  // The round's multiplier: the whole Juz and Ulang Kaji more, the same surah(s) a third time today less.
+  // The round's multiplier: the whole Juz and Ulang Kaji more, the same surah(s) a third time today
+  // less, a long drill spread to a 10-question round's worth (drillX).
   const playedToday = roundsToday()[scopeKey(scope)] ?? 0;
   round = {
     questions, answers: [], i: -1, level, scope, title, daily, date, review, drill, playedToday,
-    x: roundX({ scope, daily, review, playedToday }),
+    x: roundX({ scope, daily, review, playedToday }) * (drill ? drillX(questions.length) : 1),
     points: 0, streak: 0, bestStreak: 0, started: performance.now(), pausedMs: 0, pausedAt: 0,
     phase: 'intro', clock: null, finished: false, leaving: false,
   };
@@ -1655,6 +1656,10 @@ const REASON = {
 /** The result's word on the round's multiplier, if it had one. */
 function xNote(r) {
   if (!r.x || r.x === 1) return '';
+  if (r.drill) {
+    const why = [r.total > ROUND && `latihan ${r.total} soalan dikira setara ujian ${ROUND} soalan`, r.playedToday >= REPEAT_FULL && `kali ke-${r.playedToday + 1} hari ini untuk surah ini (separuh)`];
+    return `Mata ${Math.round(r.x * 100)}%: ${why.filter(Boolean).join('; ')}.`;
+  }
   // Said in full: "×1.25 (seluruh Juz)" alone left players wondering what it was.
   const pct = Math.round(Math.abs(r.x - 1) * 100);
   if (r.x > 1) return `Mata bonus ${pct}% ${r.daily || !r.scope?.length ? 'dari seluruh Juz \'Amma' : 'dari Ulang Kaji'}`;
@@ -1783,8 +1788,7 @@ async function submitResult(r) {
   try {
     // Cabaran Harian goes with the daily mark and its own day, so the database takes only one a
     // player a day (game contract: arked_record's p_daily).
-    // shortcut: a drill of a long surah can earn more than a 10-question round; the board takes at most MAX_POINTS. Give drills their own limit if players complain.
-    await lb.recordRound({ game: GAME_ID, profile, points: Math.min(r.points, MAX_POINTS), seconds: r.seconds, daily: Boolean(r.daily), date: (r.daily && r.date) || todayKL() });
+    await lb.recordRound({ game: GAME_ID, profile, points: r.points, seconds: r.seconds, daily: Boolean(r.daily), date: (r.daily && r.date) || todayKL() });
     r.submit = { status: 'done' };
   } catch (err) {
     r.submit = err.code === '23505' ? { status: 'dup' } : { status: 'error', msg: err.message };
