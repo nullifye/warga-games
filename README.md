@@ -1114,8 +1114,9 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   background sound and no music. The effects follow the **Bunyi** switch, the teacher's voice the **Suara Guru** switch
   under it. They start on the first touch (browsers require one) and keep away while the qari
   recites; the murmur never plays while the microphone listens or the teacher speaks aloud.
-- In the last 5 seconds "Cepat sikit…" pops up in a small bubble of its own at the main bubble's
-  bottom right, not in its place: the question stays in sight to the end.
+- In the last 5 seconds "Cepat sikit…" or "Hampir habis!" pops up in a small bubble of its own on
+  the main bubble's bottom-right corner, its tail pointing up at it: the question stays in sight
+  to the end, and the teacher's face and the answers stay clear (checked down to 320 px wide).
 - **Ujian Bertulis**: 10 questions on one surah (its card), the surahs due for review, or the
   whole Juz (the map's **Ujian**: 10 questions at random from all 37 surahs, a new set each
   time, at the player's level, with the 25% bonus). Three levels: **Mudah** (choices, a second try at half
@@ -1132,9 +1133,10 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   - Urutan Surah and Bilangan Ayat (M), Maksud Ayat (S, Mh: needs the translation), Tulis Ayat
     (Mh: a short ayah, up to 6 words, typed whole). Tafsir (meanings) is never on Mudah: too
     hard for a child starting out.
-- **Latihan Seluruh Surah** (a surah's card): **Isi**, **Susun** or **Tulis**, one question of
-  that kind on every ayah, first to last (`makeDrill`; an ayah too short for it is passed over),
-  at the player's level for Isi. No clock (and so no time bonus): a long surah takes its time.
+- **Latihan Seluruh Surah** (a surah's card): **Sambung**, **Isi**, **Susun** or **Tulis**, one
+  question of that kind on every ayah, first to last (`makeDrill`; an ayah too short for it is
+  passed over), at the player's level for Isi. Sambung walks the surah: the card shows the ayat
+  so far (up to 3, the earlier ones faded) and the player picks the next from 4, to the end. No clock (and so no time bonus): a long surah takes its time.
   An ayah longer than 8 words (`PART_WORDS`) comes in even parts (`partsOf`: 15 words are 8 and
   7), each its own question: the card shows the words before the part, and the part's as dots;
   Tulis's first part has the ayah before as its cue. Played, paused and recorded as a round; a

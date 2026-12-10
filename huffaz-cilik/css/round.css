@@ -110,6 +110,12 @@
   letter-spacing: 0.02em;
 }
 
+/* Sambung Surah: the ayat already put together, fainter than the one to go on from. */
+.hc-q-ayah.past {
+  opacity: 0.55;
+  font-size: 0.9em;
+}
+
 /* Bilangan Ayat answered: the count, large, over the surah's ayat. */
 .hc-q-count {
   margin: 2px 0 6px;

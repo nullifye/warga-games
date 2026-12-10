@@ -69,10 +69,10 @@ for (const s of SURAHS) s.ayat.forEach((_, i) => {
  * Sambung Ayat (and Dengar & Sambung, with the ayah heard rather than read): which ayah comes
  * next? With `before` (Ayat Sebelum): which ayah comes before it?
  */
-function sambung(ctx, no, { listen = false, before = false } = {}) {
+function sambung(ctx, no, { listen = false, before = false, at = null } = {}) {
   const s = BY_NO[no];
   if (s.ayat.length < 2) return null;
-  const first = 1 + Math.floor(ctx.rng() * (s.ayat.length - 1));
+  const first = at ?? 1 + Math.floor(ctx.rng() * (s.ayat.length - 1));
   const a = before ? first + 1 : first; // the ayah shown
   const right = { no, a: before ? first : first + 1 };
   // Other ayat of this surah first, then of the surahs beside it; never the shown ayah or the
@@ -383,8 +383,22 @@ function drillTulis(ctx, no) {
   }));
 }
 
+/**
+ * Sambung Surah on ayah `ctx.at`: the surah so far (up to three ayat, the chain) and the next
+ * ayah to pick from four, until the surah ends.
+ */
+function drillSambung(ctx, no) {
+  if (ctx.at >= BY_NO[no].ayat.length) return [];
+  const q = sambung(ctx, no, { at: ctx.at });
+  if (!q) return [];
+  q.show.from = Math.max(1, ctx.at - 2);
+  if (ctx.at === 1) q.ask = 'Surah ini bermula begini. Apakah ayat seterusnya?';
+  return [q];
+}
+
 /** The surah's own drills (from its card): one kind through every ayah, in order. */
 export const DRILLS = {
+  sambung: { make: drillSambung, name: 'Sambung Surah' },
   isi: { make: (ctx, no) => [isi(ctx, no)], name: 'Isi Tempat Kosong' },
   susun: { make: drillSusun, name: 'Susun Ayat' },
   tulis: { make: drillTulis, name: 'Tulis Surah' },

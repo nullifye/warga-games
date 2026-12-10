@@ -41,7 +41,7 @@ export const LINES = {
   separa: ['Sikit lagi! Sebahagiannya betul.', 'Kamu boleh! Hampir betul.'],
   salah: ['Cuba lagi, kamu boleh! Lihat jawapan yang betul ya.', 'Kamu boleh, cuba lagi! Kita ulang sama-sama.', 'Sikit lagi, cuba lagi! Ingat jawapan ini, insya-Allah.'],
   cubaLagi: ['Cuba lagi, kamu boleh!', 'Sikit lagi, cuba lagi!'],
-  cepat: ['Cepat sikit…', 'Masa hampir habis!'],
+  cepat: ['Cepat sikit…', 'Hampir habis!'], // short: a small bubble over the class's corner
   masaTamat: ['Masa tamat. Ini jawapannya.', 'Alamak, masa dah habis. Tengok jawapannya ya.'],
   sambung: [
     'Selamat kembali, {nama}! Kita sambung dengan soalan {n}.',

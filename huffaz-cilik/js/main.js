@@ -635,9 +635,9 @@ function ask(i, resume = null) {
 
 // ---------- the question card and its answers ----------
 
-function ayahLine(no, a, { blank = null, hide = false, part = null } = {}) {
+function ayahLine(no, a, { blank = null, hide = false, part = null, past = false } = {}) {
   const [u] = ayahOf(no, a);
-  const p = arabic('p', '', 'hc-q-ayah');
+  const p = arabic('p', '', `hc-q-ayah${past ? ' past' : ''}`);
   if (part) {
     // A drill's part of a long ayah: the words before it, then its own as dots, '…' if more follow.
     const w = words(u);
@@ -703,6 +703,8 @@ function renderQuestion(q) {
   const parts = [];
   if (q.show?.ayah) {
     const [no, a] = q.show.ayah;
+    // Sambung Surah: the ayat before it too, fainter, the surah as it has been put together.
+    for (let x = q.show.from ?? a; x < a; x++) parts.push(ayahLine(no, x, { past: true }));
     parts.push(ayahLine(no, a, { blank: q.show.blank ?? null, hide: q.show.hide, part: q.show.part }));
     if (q.show.audio) {
       const lb = button('hc-listen', null, () => playQuestionAudio(q));

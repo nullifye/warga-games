@@ -188,3 +188,17 @@ test('a drill goes through the whole surah, ayah by ayah, in order', () => {
     }
   }
 });
+
+test('Sambung Surah picks each next ayah, from the first to the last', () => {
+  for (const no of [78, 103, 112, 114]) for (const level of ['mudah', 'sederhana', 'mahir']) {
+    const qs = makeDrill({ seed: 2, level, no, kind: 'sambung' });
+    const n = surahOf(no).ayat.length;
+    assert.deepEqual(qs.map((q) => q.show.ayah[1]), Array.from({ length: n - 1 }, (_, i) => i + 1), `${no}`);
+    for (const q of qs) {
+      assert.equal(q.input, 'choice');
+      assert.equal(q.options.length, 4);
+      assert.deepEqual(q.reveal.ayah, [no, q.show.ayah[1] + 1]);
+      assert.ok(q.show.from >= 1 && q.show.from <= q.show.ayah[1]);
+    }
+  }
+});

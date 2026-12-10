@@ -356,23 +356,25 @@ html.from-arked .profile-chip {
   margin-top: 6px;
 }
 
-/* The last seconds: a small comic bubble of its own, popping out at the main bubble's bottom
-   right, its tail up to it. The question stays in the main bubble. */
+/* The last seconds: a small comic bubble of its own, across the main bubble's bottom right corner
+   (clear of the teacher's face, and within the gap above the answers), its tail at its right,
+   up. The question stays in the main bubble. */
 .hc-hurry {
   position: absolute;
-  right: 10px;
-  bottom: -26px;
+  right: 8px;
+  bottom: -14px; /* within the 16px gap above the answers (round.css .hc-work), tilted and pulsing */
   z-index: 3;
   margin: 0;
-  padding: 4px 12px;
+  padding: 2px 10px;
   background: #fff;
   color: var(--bad);
   border: 3px solid var(--hc-ink);
   border-radius: 16px;
   box-shadow: 2px 2px 0 var(--hc-ink);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 800;
-  transform: rotate(2deg);
+  white-space: nowrap;
+  transform: rotate(-1deg);
   animation: hc-hurry-in 0.25s ease-out, hc-hurry 0.8s ease-in-out 0.25s infinite alternate;
 }
 
@@ -384,33 +386,42 @@ html.from-arked .profile-chip {
 .hc-hurry::after {
   content: '';
   position: absolute;
-  left: 18px;
+  right: 16px;
   border-style: solid;
 }
 
 .hc-hurry::before {
-  top: -13px;
-  border-width: 0 7px 13px 7px;
+  top: -12px;
+  border-width: 0 7px 12px 7px;
   border-color: transparent transparent var(--hc-ink) transparent;
 }
 
 .hc-hurry::after {
-  top: -8px;
-  margin-left: 3px;
-  border-width: 0 4px 9px 4px;
+  top: -7px;
+  margin-right: 3px;
+  border-width: 0 4px 8px 4px;
   border-color: transparent transparent #fff transparent;
 }
 
 @keyframes hc-hurry-in {
-  from { transform: scale(0.6) rotate(2deg); opacity: 0; }
+  from { transform: scale(0.6) rotate(-1deg); opacity: 0; }
 }
 
 @keyframes hc-hurry {
-  to { transform: scale(1.06) rotate(2deg); }
+  to { transform: scale(1.04) rotate(-1deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hc-hurry { animation: none; }
+}
+
+/* Narrow phones: smaller, so it stays clear of the caption and the teacher. */
+@media (max-width: 360px) {
+  .hc-hurry {
+    right: 4px;
+    padding: 2px 8px;
+    font-size: 0.72rem;
+  }
 }
 
 .hc-say-extra .ayah-text {
@@ -1077,7 +1088,7 @@ grid-column: 1 / -1;
 
 .hc-drills-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
 }
 
