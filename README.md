@@ -986,7 +986,11 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
 - 3D with Three.js (`shared/vendor/`): a warm brown board, mottled and grained and darker towards
   the frame, with its markings in thin dark lines (the baselines ending in red circles, the foul
   arrows with their arcs, the centre circles round a red spot; the reds a dull brick red, so the
-  Queen's crimson stands out on them), and a one-piece dark walnut frame with rounded corners. A piece goes in only once it can't
+  Queen's crimson stands out on them), and a one-piece dark walnut frame with rounded corners, on a
+  mengkuang mat (pandan strips plaited on the diagonal, dim straw with the odd faded maroon strip,
+  drawn in `matTexture`), as carrom is often played on the floor; or, under Tetapan **Latar**,
+  **Hijau**: a deep teal-green room, the wood's opposite, where the board stands out most
+  (`ROOMS`, `setRoom`; the game screen's colours follow, by `body[data-room]`). A piece goes in only once it can't
   rest on the rim (`dropRadius`: its centre past the line between the two points where its edge
   crosses the rim, 0.66 from a pocket's middle for a man, 0.55 for the striker), so one can stop
   hanging over the edge; going in, it carries on the way it was moving, leans down on the hole's

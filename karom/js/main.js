@@ -45,14 +45,15 @@ function toast(msg) {
 
 /**
  * mode: 'ai' | 'duo'; level (the AI's); format: 'papan' (one board) | 'mata' (boards to 25 points);
- * sound; buzz (vibration); view: '3d' | 'atas'.
+ * sound; buzz (vibration); view: '3d' | 'atas'; room: 'tikar' (a mengkuang mat) | 'hijau' (teal-green).
  */
 function settings() {
-  const s = { mode: 'ai', level: 'sederhana', format: 'papan', sound: true, buzz: true, view: '3d', ...storeGet(K.settings, {}) };
+  const s = { mode: 'ai', level: 'sederhana', format: 'papan', sound: true, buzz: true, view: '3d', room: 'tikar', ...storeGet(K.settings, {}) };
   if (!LEVELS[s.level]) s.level = 'sederhana';
   if (!['ai', 'duo'].includes(s.mode)) s.mode = 'ai';
   if (!['papan', 'mata'].includes(s.format)) s.format = 'papan';
   if (!['3d', 'atas'].includes(s.view)) s.view = '3d';
+  if (!['tikar', 'hijau'].includes(s.room)) s.room = 'tikar';
   return s;
 }
 
@@ -146,6 +147,10 @@ function renderSettings() {
   $('#level-hint').textContent = `Bonus menang ${number(LEVELS[s.level].bonus)} mata${s.level === 'mudah' ? ' · panduan lantunan' : ''}`;
   for (const b of document.querySelectorAll('[data-format]')) b.setAttribute('aria-pressed', String(b.dataset.format === s.format));
   $('#format-hint').textContent = s.format === 'papan' ? 'Satu papan: masukkan semua 9 buah anda dahulu' : `Beberapa papan hingga ${SERIES.target} mata, seperti pertandingan`;
+  for (const b of document.querySelectorAll('[data-room]')) b.setAttribute('aria-pressed', String(b.dataset.room === s.room));
+  $('#room-hint').textContent = s.room === 'tikar' ? 'Papan di atas tikar mengkuang' : 'Bilik hijau gelap: papan paling menonjol';
+  document.body.dataset.room = s.room; // the game screen's colours (css/karom.css)
+  scene?.setRoom(s.room);
   $('#set-sound').setAttribute('aria-checked', String(s.sound));
   $('#set-sound-hint').textContent = s.sound ? 'Kesan bunyi' : 'Senyap';
   $('#set-buzz').hidden = !canBuzz();
@@ -274,6 +279,7 @@ async function startGame() {
   // The frame carries the hub's name at the far edge and the player's at the near one.
   scene.carve({ top: 'Arked Warga', bottom: loadProfile()?.nickname ?? '' });
   scene.setView(set.view, true);
+  scene.setRoom(set.room);
   scene.setViewer(mode === 'duo' ? session.match.turn : P1, true);
   scene.snapBodies(session.match.bodies);
   scene.start();
@@ -842,6 +848,7 @@ function init() {
   for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => saveSetting('mode', b.dataset.mode));
   for (const b of document.querySelectorAll('[data-level]')) b.addEventListener('click', () => saveSetting('level', b.dataset.level));
   for (const b of document.querySelectorAll('[data-format]')) b.addEventListener('click', () => saveSetting('format', b.dataset.format));
+  for (const b of document.querySelectorAll('[data-room]')) b.addEventListener('click', () => saveSetting('room', b.dataset.room));
   $('#set-sound').addEventListener('click', () => { saveSetting('sound', !settings().sound); unlockSound(); playSound('clack', 10); });
   $('#set-buzz').addEventListener('click', () => { saveSetting('buzz', !settings().buzz); buzz('pocket'); });
   window.addEventListener('appswargaReady', renderSettings); // AppsWarga's haptics may turn up late

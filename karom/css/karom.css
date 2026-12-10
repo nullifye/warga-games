@@ -28,24 +28,25 @@
 
 /* ---------- game ---------- */
 /* The board fills the whole window under the bar (wider than the 520px #app column); the bar,
-   tally and status float over it, in the column. Round the board is a dim wooden room, whatever
+   tally and status float over it, in the column. Round the board is a dim room (Tetapan: Latar, a
+   mengkuang mat or teal-green; body[data-room], set from the setting), whatever
    the theme: the colour tokens are redefined for the game screen (as Pemadam and 9-Ball do), and
    the theme's primary colour stays for highlights. */
-body[data-screen='game'] { background: #110b07; }
+body[data-screen='game'] { background: #120d08; }
 .screen-game {
-  --bg: #110b07;
-  --surface: rgba(46, 33, 24, 0.9);
-  --surface-2: #3a2a1e;
-  --ink: #f7ede0;
-  --ink-2: #cdb9a2;
-  --muted: #9c8670;
-  --line: rgba(220, 186, 140, 0.26);
-  --track: #3a2a1e;
-  --key: #4b3828;
+  --bg: #120d08;
+  --surface: rgba(46, 36, 22, 0.9);
+  --surface-2: #3a2e1e;
+  --ink: #f6eedf;
+  --ink-2: #d2c3a6;
+  --muted: #a08f72;
+  --line: rgba(225, 200, 150, 0.26);
+  --track: #3a2e1e;
+  --key: #4c3c27;
   --shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
   --accent: color-mix(in srgb, var(--primary) 55%, #fff);
   color: var(--ink);
-  background: radial-gradient(120% 80% at 50% 45%, #1c130c 0%, #110b07 70%);
+  background: radial-gradient(120% 80% at 50% 45%, #2a2015 0%, #120d08 70%);
   position: relative;
   height: 100dvh;
   min-height: 0;
@@ -55,6 +56,20 @@ body[data-screen='game'] { background: #110b07; }
   padding-left: 0;
   padding-right: 0;
   padding-bottom: 0;
+}
+/* Latar: Hijau, a deep teal-green room. */
+body[data-screen='game'][data-room='hijau'] { background: #0a1a18; }
+body[data-room='hijau'] .screen-game {
+  --bg: #0a1a18;
+  --surface: rgba(16, 42, 38, 0.9);
+  --surface-2: #1c3a35;
+  --ink: #eef6f2;
+  --ink-2: #b4cdc6;
+  --muted: #7f9c95;
+  --line: rgba(160, 220, 205, 0.24);
+  --track: #1c3a35;
+  --key: #264a44;
+  background: radial-gradient(120% 80% at 50% 45%, #12302c 0%, #0a1a18 70%);
 }
 .screen-game .bar { position: relative; z-index: 2; width: 100%; max-width: 520px; margin: 0 auto; padding: 0 16px; }
 .screen-game .icon-btn { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line), var(--shadow); }

@@ -203,6 +203,64 @@ function frameTexture() {
   return t;
 }
 
+/**
+ * A mengkuang mat, as carrom is often played on the floor: pandan strips plaited on the diagonal
+ * in a 2/2 twill, in dim straw tones (kept dark, so the board stays the brightest thing), each
+ * strip shaded where it dips under the next, with fine fibres along it, and now and then a strip
+ * dyed a faded maroon, as on a real mat. One tile is 8 × 8 strips (4 units: a strip about 2 cm);
+ * `size`: the floor's width, for how often the tile repeats.
+ */
+function matTexture(size) {
+  const N = 8, C = 32, S = N * C;
+  const [c, g] = canvas(S, S);
+  const STRAW = ['#3d3020', '#42341f', '#3a2d1d', '#45372a'], DYED = '#3d1c19';
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const across = ((i - j + 2 * N) % 4) < 2; // which strip is on top here: 2 over, 2 under
+      const dyed = across ? j % 8 === 5 : i % 8 === 2;
+      const x = i * C, y = j * C;
+      g.fillStyle = dyed ? DYED : STRAW[(across ? j : i) % STRAW.length];
+      g.fillRect(x, y, C, C);
+      // Fibres along the strip.
+      for (let f = 0; f < 9; f++) {
+        g.globalAlpha = 0.12 + Math.random() * 0.14;
+        g.fillStyle = Math.random() < 0.5 ? '#6a5638' : '#1c140b';
+        const o = 3 + Math.random() * (C - 6);
+        if (across) g.fillRect(x, y + o, C, 1); else g.fillRect(x + o, y, 1, C);
+      }
+      g.globalAlpha = 1;
+      // Darker at both ends, where it goes under its neighbours; lighter over the middle.
+      const shade = across ? g.createLinearGradient(x, 0, x + C, 0) : g.createLinearGradient(0, y, 0, y + C);
+      shade.addColorStop(0, 'rgba(10, 6, 2, 0.55)');
+      shade.addColorStop(0.25, 'rgba(255, 236, 200, 0.06)');
+      shade.addColorStop(0.75, 'rgba(255, 236, 200, 0.06)');
+      shade.addColorStop(1, 'rgba(10, 6, 2, 0.55)');
+      g.fillStyle = shade;
+      g.fillRect(x, y, C, C);
+      // The gap between strips.
+      g.fillStyle = 'rgba(8, 5, 2, 0.6)';
+      if (across) { g.fillRect(x, y, C, 1.5); g.fillRect(x, y + C - 1.5, C, 1.5); } else { g.fillRect(x, y, 1.5, C); g.fillRect(x + C - 1.5, y, 1.5, C); }
+    }
+  }
+  const t = texture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(size / 4, size / 4);
+  t.center.set(0.5, 0.5);
+  t.rotation = Math.PI / 4; // plaited on the diagonal
+  return t;
+}
+
+/**
+ * What the board lies in (Tetapan: Latar): `room` the background and fog far off, `floor` the
+ * floor's colour (null: the mat's texture), `bounce` the light bounced up off it.
+ * tikar: a mengkuang mat in a dark straw room. hijau: deep teal-green, the warm wood's opposite,
+ * so the board stands out most (and it suggests a games-table felt).
+ */
+export const ROOMS = {
+  tikar: { room: 0x120d08, floor: null, bounce: 0x3a2e1e },
+  hijau: { room: 0x0a1a18, floor: 0x17352f, bounce: 0x2c3a32 },
+};
+
 // ---------- carved lettering on the frame ----------
 
 const CARVE = { w: 14.4, h: 0.9, px: 2048, py: 128 }; // a strip along one edge of the frame, in units and pixels
@@ -481,10 +539,13 @@ function makeBoard() {
   wood.castShadow = true;
   wood.receiveShadow = true;
   group.add(wood);
-  // The table the board lies on: just a dark floor to catch its shadow. It reaches further than
-  // the fog (see createScene), so its edge never shows; and it is matte (Lambert: no glare at a
-  // low angle), so it fades evenly into the dark.
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ color: 0x1f150e }));
+  // The floor the board lies on: a mengkuang mat (matTexture), catching the board's shadow. It
+  // reaches further than the fog (see createScene), so its edge never shows; and it is matte
+  // (Lambert: no glare at a low angle), so it fades evenly into the dark.
+  // Its look is the room's (ROOMS, setRoom).
+  const floorMat = new THREE.MeshLambertMaterial();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), floorMat);
+  group.userData.floor = floorMat;
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.55;
   floor.receiveShadow = true;
@@ -695,14 +756,16 @@ export function createScene(stage, opts) {
   stage.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
-  // The room: the floor fades into a dark fog of the background's own colour, so even with the
+  // The room (ROOMS, setRoom): the floor is lit by the lamp round the board and dims away from
+  // it. The floor fades into a dark fog of the background's own colour, so even with the
   // camera tilted right down there's no horizon line. The fog starts beyond the board, wherever
   // the camera is (see aimCamera), so the board itself is never dimmed.
-  const ROOM = 0x110b07;
+  const ROOM = ROOMS.tikar.room;
   scene.background = new THREE.Color(ROOM);
   scene.fog = new THREE.Fog(ROOM, 100, 300);
   const camera = new THREE.PerspectiveCamera(34, 1, 1, 4000); // far enough to see the floor out to its end
-  scene.add(new THREE.HemisphereLight(0xfff3e0, 0x3a2a1e, 1.1));
+  const sky = new THREE.HemisphereLight(0xfff3e0, ROOMS.tikar.bounce, 1.1); // and light bounced up off the floor
+  scene.add(sky);
   // A lamp above the board: in 3D a little to one side, so the pieces stand up off the board;
   // seen from straight above, right overhead, so each shadow sits under its piece and nothing
   // seems to be where it isn't.
@@ -721,6 +784,20 @@ export function createScene(stage, opts) {
   scene.add(lamp);
   const board = makeBoard();
   scene.add(board);
+  let matMap = null; // the mat's texture, drawn the first time it is wanted
+  /** The room round the board: 'tikar' (a mengkuang mat) or 'hijau' (deep teal-green). */
+  function applyRoom(name) {
+    const r = ROOMS[name] ?? ROOMS.tikar;
+    const floor = board.userData.floor;
+    scene.background.set(r.room);
+    scene.fog.color.set(r.room);
+    sky.groundColor.set(r.bounce);
+    floor.map = r.floor == null ? (matMap ??= matTexture(6000)) : null;
+    floor.color.set(r.floor ?? 0xffffff);
+    floor.needsUpdate = true;
+  }
+  applyRoom('tikar');
+  const setRoom = (name) => { applyRoom(name); dirty = true; }; // called once the scene is running
   // Lettering carved into the frame: along its far edge and its near one (as the bottom player
   // sees them, upright). Each strip is a transparent canvas laid just on the frame's top.
   const carvings = {};
@@ -1178,6 +1255,7 @@ export function createScene(stage, opts) {
       dirty = true;
     },
     get view() { return view; },
+    setRoom,
     /** Whether the player has turned, tilted or zoomed the 3D view away from where it starts. */
     get turned() { return turned; },
     /** 1 when the board's +x is to the right on screen, -1 when the view is turned round. */
