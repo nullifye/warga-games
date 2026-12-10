@@ -1114,8 +1114,8 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   background sound and no music. The effects follow the **Bunyi** switch, the teacher's voice the **Suara Guru** switch
   under it. They start on the first touch (browsers require one) and keep away while the qari
   recites; the murmur never plays while the microphone listens or the teacher speaks aloud.
-- In the last 5 seconds "Masa hampir habis!" shows under the question in the bubble, not in its
-  place: the question stays in sight to the end.
+- In the last 5 seconds "Cepat sikit…" pops up in a small bubble of its own at the main bubble's
+  bottom right, not in its place: the question stays in sight to the end.
 - **Ujian Bertulis**: 10 questions on one surah (its card), the surahs due for review, or the
   whole Juz (the map's **Ujian**: 10 questions at random from all 37 surahs, a new set each
   time, at the player's level, with the 25% bonus). Three levels: **Mudah** (choices, a second try at half

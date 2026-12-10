@@ -1139,6 +1139,7 @@ function stopClock() {
   clockTimer = 0;
   if (round?.clock) round.clock.running = false;
   $('#clock').classList.add('stopped');
+  $('#game-hurry').hidden = true;
 }
 
 /** The page going out of sight or coming back: the clock counts on from now, not from before. */
@@ -1194,9 +1195,10 @@ function tickClock() {
     if (!r.clock.warned) {
       r.clock.warned = true;
       teacher.pose('think');
-      // Under the question, not in its place: the question stays in the bubble to the end.
-      bubbles.game.finish();
-      $('#game-bubble .hc-say-extra').replaceChildren(h('span', 'hc-hurry', line(LINES.cepat)));
+      // A bubble of its own, under the question's: the question stays in sight to the end.
+      const hurry = $('#game-hurry');
+      hurry.textContent = line(LINES.cepat);
+      hurry.hidden = false;
     }
     if (whole !== r.clock.lastTick) {
       r.clock.lastTick = whole;
