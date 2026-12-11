@@ -17,6 +17,7 @@ import {
 } from '../js/life.js';
 import { TAKDIR_EVENTS, PRISON, TAKDIR_KESAN, CRIME_JOBS, MBBS, FATE_TRIES } from '../js/takdir.js';
 import { EVENTS, eventById, CRISIS } from '../js/events.js';
+import { WABAK, pandemicAt, wabakStart, wabakComes, wabakRisk, playerWabakRisk } from '../js/wabak.js';
 import {
   JOBS, UITM_CAMPUSES, PUBLIC_UNIS, PRIVATE_UNIS, SUDDEN_DEATHS, DISEASES, OLD_AGE_CAUSES, HOMES, VEHICLES, COURSES,
   LOAN_YEARS, LOAN_RATE, STAGE, HABITS, DEBT, AMBIENT, AMBIENT_MEMORY, TREATMENT, DIPLOMA,
@@ -130,10 +131,10 @@ test('university: PTPTN adds debt, then a degree; a job pays off the debt', () =
   assert.equal(s.edu.stage, 'universiti');
   const years = s.edu.years;
   for (let i = 0; i < years; i++) {
-    if (s.pending) choose(s, 0, rng);
+    while (s.pending) choose(s, 0, rng); // every question waiting (a pandemic's may queue behind another)
     ageUp(s, rng);
   }
-  if (s.pending) choose(s, 0, rng);
+  while (s.pending) choose(s, 0, rng);
   assert.equal(s.edu.degree, true);
   assert.equal(s.edu.stage, 'tamat');
   assert.equal(s.debt, 5000 * years);
@@ -2765,6 +2766,10 @@ test('a child or a teenager in the family may die young, and the parent grieves'
     died++;
     assert.ok(kid.age >= 1 && kid.age <= 17, kid.age);
     const line = s.log.find((l) => l.text.includes('Adam bin Hakim') && l.tone === 'sedih');
+    if (line.text.includes('akibat komplikasi')) { // a pandemic (wabak.js)
+      assert.match(line.text, /^Anak lelaki anda, Allahyarham Adam bin Hakim, meninggal dunia akibat komplikasi \*.+\* pada usia \d+ tahun/);
+      continue;
+    }
     assert.match(line.text, /Berita mengejut: anak lelaki anda, Allahyarham Adam bin Hakim, meninggal dunia pada usia \d+ tahun/);
     const [, from, to] = SUDDEN_DEATHS.find(([c]) => line.text.includes(c[0].toLowerCase() + c.slice(1, -1)));
     assert.ok(kid.age >= from && kid.age <= to);
@@ -3363,4 +3368,134 @@ test('names: a child never repeats a name in the family, and Wan or Nik passes f
     }
   }
   for (const e of CHOICES_ETH) for (const list of [e.male, e.female]) assert.ok(list.length >= 30 && new Set(list).size === list.length, e.id);
+});
+
+// ---------- pandemics (wabak.js) ----------
+
+test('pandemics: COVID-19 in 2020, then a turn every 18 to 20 years, each two years long; some turns pass', () => {
+  let turns = 0, passed = 0;
+  for (let world = 1; world <= 300; world++) {
+    assert.equal(pandemicAt(2019, world), null);
+    assert.deepEqual([pandemicAt(2020, world)?.name, pandemicAt(2020, world)?.k, pandemicAt(2021, world)?.k], ['COVID-19', 1, 2]);
+    assert.equal(pandemicAt(2022, world), null);
+    let names = 0;
+    for (let n = 1; n < 12; n++) {
+      const gap = wabakStart(n, world) - wabakStart(n - 1, world);
+      assert.ok(gap >= 18 && gap <= 20, `gap ${gap} before turn ${n}`);
+      const y = wabakStart(n, world);
+      turns++;
+      if (!wabakComes(n, world)) {
+        passed++;
+        for (let k = 0; k < WABAK.years; k++) assert.equal(pandemicAt(y + k, world), null); // a quiet turn
+        continue;
+      }
+      names++;
+      const p = pandemicAt(y, world);
+      assert.equal(p.n, n);
+      assert.notEqual(p.name, 'COVID-19'); // names go on from those that came, none missed
+      assert.equal(pandemicAt(y + WABAK.years - 1, world).k, WABAK.years);
+      assert.equal(pandemicAt(y + WABAK.years, world), null);
+    }
+    assert.ok(names >= 0);
+  }
+  assert.ok(Math.abs(passed / turns - WABAK.skip) < 0.05, `${passed} of ${turns} turns passed`);
+  // A family's world: the same in every generation, and a saved life from before it reads as world 0.
+  assert.deepEqual(pandemicAt(2039), pandemicAt(2039, 0));
+});
+
+test('pandemics: an heir lives in the parent\'s world', () => {
+  const rng = rngOf(12);
+  const s = newLife(rng, { gender: 'P', eth: 'cina' });
+  assert.ok(Number.isInteger(s.world));
+  assert.notEqual(s.world, newLife(rngOf(13), {}).world); // another family, another world
+  s.age = 40;
+  s.family.push({ id: 'p1', role: 'Anak lelaki', name: 'Kevin Tan', gender: 'L', age: 12, alive: true, bond: 90, job: '', look: s.look });
+  s.alive = false;
+  assert.equal(continueAs(s, 'p1', rng, 2066).world, s.world);
+});
+
+test('pandemics: the old are most at risk; vaccines and care lower it, frailty raises it', () => {
+  const p1 = pandemicAt(2020), p2 = pandemicAt(2021);
+  assert.ok(wabakRisk(85, p1) > wabakRisk(65, p1) && wabakRisk(65, p1) > wabakRisk(30, p1) && wabakRisk(30, p1) > wabakRisk(8, p1));
+  assert.equal(wabakRisk(85, p2), wabakRisk(85, p1) * WABAK.vaccineYear);
+  const s = newLife(rngOf(1), {});
+  s.age = 70;
+  s.stats.health = 90;
+  s.conditions = [];
+  s.wabak = { n: 0, act: 'biasa' };
+  const plain = playerWabakRisk(s, p1);
+  assert.ok(playerWabakRisk({ ...s, wabak: { n: 0, act: 'jaga' } }, p1) < plain);
+  assert.ok(playerWabakRisk({ ...s, wabak: { n: 0, act: 'lalai' } }, p1) > plain);
+  assert.ok(playerWabakRisk({ ...s, stats: { ...s.stats, health: 20 } }, p1) > plain);
+  assert.ok(playerWabakRisk({ ...s, wabak: { n: 0, vaksin: 'ya' } }, p2) < playerWabakRisk({ ...s, wabak: { n: 0, vaksin: 'tidak' } }, p2));
+});
+
+test('pandemics: a life asks of the outbreak in its first year and of the vaccine in its second, once each', () => {
+  const rng = rngOf(7);
+  const s = newLife(rng, { born: 2010 });
+  const asked = (id) => s.pending?.id === id || (s.queue ?? []).some((q) => q.id === id);
+  const seen = [];
+  while (s.alive && s.born + s.age < 2023) {
+    ageUp(s, rng);
+    for (const id of ['wabak', 'wabak-vaksin']) if (asked(id)) seen.push(`${id}@${s.born + s.age}`);
+    while (s.pending) choose(s, 0, rng);
+  }
+  assert.ok(!s.alive || seen.join() === 'wabak@2020,wabak-vaksin@2021', seen.join());
+  if (s.alive) {
+    assert.equal(s.wabak, undefined); // over: its choices put away
+    assert.ok(s.log.some((l) => l.text.includes('Pandemik *COVID-19* akhirnya reda')));
+  }
+});
+
+test('pandemics: more die in a pandemic year than in an ordinary one', () => {
+  const deaths = (year) => {
+    let n = 0;
+    for (let seed = 1; seed <= 600; seed++) {
+      const rng = rngOf(seed);
+      const s = newLife(rng, { born: year - 30 });
+      s.age = 29;
+      s.family = [{ id: 'ibu', role: 'Ibu', name: 'Siti binti Ali', gender: 'P', age: 64, alive: true, bond: 80, job: '', look: s.look }];
+      s.stats.health = 100;
+      ageUp(s, rng);
+      if (!s.family[0].alive) n++;
+    }
+    return n;
+  };
+  const ordinary = deaths(2025), pandemic = deaths(2020);
+  // At 65: 4% in a pandemic year (WABAK.risk), against well under 1% from anything else.
+  assert.ok(pandemic >= 12 && pandemic > ordinary * 3, `${pandemic} died in 2020, ${ordinary} in 2025`);
+});
+
+test('pandemics: the vaccine does not protect everyone, has side effects, and now and then a lasting complication', () => {
+  const tally = { gagal: 0, mild: 0, serious: 0, lasting: 0 };
+  const N = 3000;
+  for (let seed = 1; seed <= N; seed++) {
+    const rng = rngOf(seed);
+    const s = newLife(rng, { born: 1991 });
+    s.age = 30; // 2021: COVID-19's second year
+    s.conditions = [];
+    s.stats.health = 80;
+    s.wabak = { n: 0 };
+    s.pending = { kind: 'event', id: 'wabak-vaksin' };
+    choose(s, 0, rng); // at once
+    if (s.wabak.vaksin === 'gagal') tally.gagal++;
+    else assert.equal(s.wabak.vaksin, 'ya');
+    const said = s.log.find((l) => l.text.startsWith('*Vaksin COVID-19.*')).text;
+    if (said.includes('demam, lenguh')) tally.mild++;
+    if (said.includes('kesan sampingan serius')) tally.serious++;
+    if (s.conditions.some((c) => c.id === 'miokarditis' || c.id === 'darah-beku')) {
+      tally.lasting++;
+      assert.ok(said.includes('kesan sampingan serius'));
+    }
+  }
+  const share = (n) => n / N;
+  assert.ok(Math.abs(share(tally.gagal) - (1 - WABAK.dose.works)) < 0.03, JSON.stringify(tally));
+  assert.ok(share(tally.mild) > 0.4 && share(tally.mild) < 0.55, JSON.stringify(tally));
+  assert.ok(share(tally.serious) > 0.01 && share(tally.serious) < 0.035, JSON.stringify(tally));
+  assert.ok(tally.lasting > 0 && tally.lasting < tally.serious, JSON.stringify(tally));
+  // A failed dose protects no more than none.
+  const s = newLife(rngOf(1), { born: 1991 });
+  s.age = 30;
+  s.conditions = [];
+  assert.equal(playerWabakRisk({ ...s, wabak: { n: 0, vaksin: 'gagal' } }, pandemicAt(2021)), playerWabakRisk({ ...s, wabak: { n: 0, vaksin: 'tidak' } }, pandemicAt(2021)));
 });

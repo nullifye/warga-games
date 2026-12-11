@@ -1327,6 +1327,11 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   - a falling minor line for sad news
   - a soft bell for other news
   - a harp question when life asks something
+  Some moments have a sound of their own, heard over the tones (a diary line's `cue`, or an
+  event's `sound`; `CUES`, strongest first): a relative's death (one deep toll and a falling line),
+  a pet's (a small music box, falling), a pandemic's question (an uneasy drone and a distant
+  siren), an illness found (a hollow low note), a wedding (a peal of bells), a baby, by birth,
+  IVF or adoption (a rattle and a music box), and a pandemic's end (a sigh of relief).
   A life begins with a music box and ends with three slow tolls; a child taking over rises
   hopefully. The Bunyi switch on the home page (as in the other games) turns them off (`hidup.sound`).
 - The icon is on a warm parchment tile, not the usual purple. A family tree grows out of
@@ -1409,6 +1414,22 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   about five years off the median life; treated, about the same life as without. Death in old
   age without a serious illness is one of the leading causes for a man or a woman (pneumonia,
   ischaemic heart disease, stroke, or simply old age), for the family too.
+- Pandemics (`js/wabak.js`): COVID-19 in 2020, then a turn every 18 to 20 years that brings a
+  new one, or about three times in ten passes quietly (`WABAK.skip`). Which turns bring one, and
+  when, is the family's world (`s.world`, from the first life's name, handed down to every heir),
+  so a family's generations share one history and another family has its own; a save from before
+  reads as world 0. Made-up names, in order: a new H5N1 influenza, a Nipah variant, SARS-CoV-3,
+  Penyakit X. Each lasts two years. While one lasts, everyone in the family
+  may die of it, by age (`WABAK.risk`: 0.1% a year for a child, 1.5% at 40 to 59, 4% in the
+  sixties, 8% in the seventies, 15% from 80; halved in its second year, with vaccines out), and
+  the player too, more when frail (health under 40) or ill. Its first year asks how the player
+  meets the outbreak (stay in and masked, carry on as usual, or volunteer: lower, higher or the
+  same risk), its second about the vaccine (at once, later, or refused: about a third, two
+  thirds or all of the risk). A dose (`dose`, `WABAK.dose`) does not take for one in five (no
+  protection, and the player isn't told); about half get a fever and a sore arm, and 2% a
+  serious reaction (myocarditis or a blood clot, days in a ward), half of which leave a lasting
+  illness (`miokarditis`, `darah-beku` in DISEASES: only ever from a dose, treated like any
+  other, and they can kill in time). The year after, the diary says it is over.
 - Misfortune (each a `weight` 0.25 event, about four in a life): a motorcycle in a downpour
   (only for a rider who owns one: shelter under the flyover, ride on, or wait it out at the mamak), a road bully, a snatch
   thief (ragut), a knife at the ATM, a knife fight at the pasar malam, a house fire at night (an

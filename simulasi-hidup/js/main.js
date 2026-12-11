@@ -284,9 +284,11 @@ function renderSound() {
   $('#set-sound-hint').textContent = on ? 'Kesan bunyi' : 'Senyap';
 }
 
-/** What just happened, heard: the diary lines written since `before`, a death, a question. */
+/** What just happened, heard: the diary lines written since `before`, a death, a question (and its own sound, if it has one: a pandemic's). */
 function hear(before, { died = false, fallback = null } = {}) {
-  playSound(cueFor(life?.log.slice(before) ?? [], { died, asks: Boolean(life?.pending) }) ?? fallback);
+  const q = life?.pending;
+  const askCue = q?.kind === 'event' ? eventById(q.id)?.sound ?? null : null;
+  playSound(cueFor(life?.log.slice(before) ?? [], { died, asks: Boolean(q), askCue }) ?? fallback);
 }
 
 /** The memorial's line about the Papan Markah. An unsent round waits on the phone, never lost. */

@@ -6,7 +6,8 @@
 // (s.pending, answered with choose). In between, the player does things (study, apply for a
 // job, buy, visit family, activities); most of them once a year (s.done).
 //
-// Death comes from poor health or old age. The estate then goes to the children, and the player
+// Death comes from poor health, old age, or a pandemic (wabak.js: COVID-19 in 2020, then one every
+// 18 to 20 years). The estate then goes to the children, and the player
 // may carry on as one of them (continueAs), a generation later.
 import {
   STATES, ETHNICITIES, HEREDITARY_TITLES, CLASSES, START_MONEY, PARENT_JOBS, UITM_CAMPUSES, UITM_ETH, PUBLIC_UNIS,
@@ -18,6 +19,7 @@ import {
 import { EVENTS, eventById } from './events.js';
 import { ACTIVITIES, ACTIVITY_KINDS, ACTIVITY_GROUPS } from './aktiviti.js';
 import { KESAN, PANJANG_UMUR } from './kesan.js';
+import { pandemicAt, wabakRisk, playerWabakRisk, wabakCause } from './wabak.js';
 import { PELUANG } from './peluang.js';
 import { TRACKS, DESTINIES, destinyById, trackById, trackLevel, STEP_AT, MBBS } from './takdir.js';
 
@@ -188,8 +190,12 @@ function newLook(rng, eth, male) {
   };
 }
 
-function addLog(s, text, tone = '') {
-  s.log.push({ age: s.age, text, tone });
+/**
+ * A line in the diary. `tone` colours it (and picks a sound: sound.js cueFor); `cue` asks for a
+ * sound of its own (a relative's or a pet's death, an illness, a pandemic's end, a wedding, a baby).
+ */
+function addLog(s, text, tone = '', cue = '') {
+  s.log.push(cue ? { age: s.age, text, tone, cue } : { age: s.age, text, tone });
 }
 
 export function stat(s, key, delta) {
@@ -311,6 +317,9 @@ export function newLife(rng, opts = {}, inherit = null) {
     score: null, // this life's points, set when it ends (main.js)
     playMs: 0, // time spent playing this life (main.js), the seconds its round reports
   };
+  // The family's world: which pandemics come (wabak.js), the same for every generation of it. Its
+  // own dice (from the name), so the life's own rolls stay as they were.
+  s.world = inherit?.world ?? Math.floor(nameRng(`${s.name}|${s.born}|dunia`)() * 2 ** 31);
   // A parent who was never there (a single parent's child) isn't listed.
   s.family = s.family.filter((p) => p.name);
   for (const sib of inherit?.siblings ?? []) {
@@ -696,7 +705,7 @@ function diagnose(s, id, why) {
   if (hasCondition(s, id)) return false;
   s.conditions.push({ id, since: s.age, treated: '' });
   stat(s, 'health', -8);
-  addLog(s, `Doktor sahkan anda menghidap *${diseaseById(id).name}*, ${why}.`, 'sedih');
+  addLog(s, `Doktor sahkan anda menghidap *${diseaseById(id).name}*, ${why}.`, 'sedih', 'ill');
   return true;
 }
 
@@ -809,7 +818,7 @@ function yearIllness(s, rng) {
     } else if (d) {
       s.conditions.push({ id: d.id, since: s.age, treated: '' });
       stat(s, 'health', -int(rng, 5, 12));
-      addLog(s, `Doktor sahkan anda menghidap *${d.name}*. Jaga makan dan dapatkan rawatan.`, 'sedih');
+      addLog(s, `Doktor sahkan anda menghidap *${d.name}*. Jaga makan dan dapatkan rawatan.`, 'sedih', 'ill');
     }
   }
   for (const c of [...s.conditions]) {
@@ -859,7 +868,7 @@ function reveal(s, c, where) {
   c.known = true;
   const early = c.stage === 1;
   const what = d.id === 'tibi' ? `*Tibi* (peringkat ${stageLabel(c)})` : `*${d.name}, ${stageLabel(c)}*`;
-  addLog(s, `${where}: doktor sahkan ${what}. ${early ? 'Dikesan awal: peluang untuk sembuh tinggi.' : stageIndex(d, c) >= 3 ? 'Sudah agak lewat; rawatan perlu segera.' : 'Rawat segera sebelum merebak.'}`, 'sedih');
+  addLog(s, `${where}: doktor sahkan ${what}. ${early ? 'Dikesan awal: peluang untuk sembuh tinggi.' : stageIndex(d, c) >= 3 ? 'Sudah agak lewat; rawatan perlu segera.' : 'Rawat segera sebelum merebak.'}`, 'sedih', 'ill');
 }
 
 /** Every illness still unnamed is named (the clinic, a check-up). */
@@ -954,6 +963,7 @@ export const treatCost = (d, where) => (TREATMENT[where]?.times ? Math.round(d.c
 export const checkCost = (s, where = 'klinik') => (s.age < ADULT ? 0 : where === 'pakar' ? STAGE.checkPakar : STAGE.check);
 
 function yearFamily(s, rng) {
+  const pan = pandemicAt(s.born + s.age, s.world); // a pandemic this year (wabak.js): anyone may be taken by it
   for (const p of s.family) {
     if (!p.alive) continue;
     p.age += 1;
@@ -961,25 +971,30 @@ function yearFamily(s, rng) {
       if (p.age > PET_OLD && rng() < (p.age - PET_OLD + 1) * 0.08) {
         p.alive = false;
         stat(s, 'happy', -8);
-        addLog(s, `${p.role} kesayangan anda, ${p.name}, mati kerana tua pada usia ${p.age} tahun.`, 'sedih');
+        addLog(s, `${p.role} kesayangan anda, ${p.name}, mati kerana tua pada usia ${p.age} tahun.`, 'sedih', 'pet');
       }
       continue;
     }
     if (p.id === 'pasangan') p.bond = clamp(p.bond - 1);
-    // An adult in the family may also be taken suddenly.
+    if (pan && rng() < wabakRisk(p.age, pan)) {
+      p.alive = false;
+      stat(s, 'happy', p.role.startsWith('Anak') ? -35 : -25);
+      addLog(s, `${p.role} anda, ${honorific(p, s.eth)} ${p.name}, meninggal dunia akibat komplikasi *${pan.name}* pada usia ${p.age} tahun. ${farewell(p, s.eth)}`, 'sedih', 'kin');
+      continue;
+    }
     // Anyone in the family may be taken suddenly, a child too (SUDDEN_CHANCE, SUDDEN_DEATHS).
     const sudden = suddenDeath(p.age, s.state, 100, rng);
     if (sudden) {
       p.alive = false;
       stat(s, 'happy', p.role.startsWith('Anak') ? -35 : -25);
       const why = sudden[0].toLowerCase() + sudden.slice(1);
-      addLog(s, `Berita mengejut: ${p.role.toLowerCase()} anda, ${honorific(p, s.eth)} ${p.name}, meninggal dunia pada usia ${p.age} tahun. Punca: ${why} ${farewell(p, s.eth)}`, 'sedih');
+      addLog(s, `Berita mengejut: ${p.role.toLowerCase()} anda, ${honorific(p, s.eth)} ${p.name}, meninggal dunia pada usia ${p.age} tahun. Punca: ${why} ${farewell(p, s.eth)}`, 'sedih', 'kin');
     } else if (p.age > 70 && rng() < (p.age - 68) * 0.03) {
       p.alive = false;
       stat(s, 'happy', -18);
       const why = oldAgeCause(p.gender, rng);
       const said = why.startsWith('Meninggal') ? '' : ` Punca: ${why[0].toLowerCase()}${why.slice(1)}`;
-      addLog(s, `${p.role} anda, ${honorific(p, s.eth)} ${p.name}, meninggal dunia pada usia ${p.age} tahun.${said} ${farewell(p, s.eth)}`, 'sedih');
+      addLog(s, `${p.role} anda, ${honorific(p, s.eth)} ${p.name}, meninggal dunia pada usia ${p.age} tahun.${said} ${farewell(p, s.eth)}`, 'sedih', 'kin');
     } else if (p.role.startsWith('Anak') && p.age === ADULT) {
       addLog(s, `${p.name} kini dewasa, 18 tahun!`, 'baik');
     } else if (p.role.startsWith('Anak')) {
@@ -1069,6 +1084,9 @@ function deathCause(s, rng) {
   const ill = illnessDeath(s, rng);
   if (s.stats.health <= 0) return worstCause(s, rng) || (s.age >= 60 ? oldAgeCause(s.gender, rng) : 'Kesihatan merosot teruk.');
   if (ill) return ill;
+  // A pandemic: by age, health and illness, and how the player met it (wabak.js).
+  const pan = pandemicAt(s.born + s.age, s.world);
+  if (pan && rng() < playerWabakRisk(s, pan)) return wabakCause(pan);
   if (s.age >= 110) return 'Meninggal dunia dengan tenang pada usia yang sangat lanjut.';
   // Old age, from 70, changed by how the life was lived (PANJANG_UMUR in kesan.js).
   let old = s.age >= 70 ? OLD_AGE.base * OLD_AGE.grow ** (s.age - 70) : 0;
@@ -1129,7 +1147,7 @@ const eventFits = (s, e) => s.age >= e.min && s.age <= lastAge(s, e) && parentsA
  */
 function pickEvent(s, rng) {
   // A rare event (`weight` below 1) is in the running only that share of the years.
-  const fits = EVENTS.filter((e) => !e.sure && !e.takdir && !s.seen.includes(e.id) && eventFits(s, e) && (e.weight == null || rng() < e.weight));
+  const fits = EVENTS.filter((e) => !e.sure && !e.takdir && !e.wabak && !s.seen.includes(e.id) && eventFits(s, e) && (e.weight == null || rng() < e.weight));
   if (!fits.length) return null;
   const weights = fits.map((e) => 1 / Math.sqrt(Math.min(e.max, 100) - e.min + 1));
   let r = rng() * weights.reduce((a, b) => a + b, 0);
@@ -1219,14 +1237,15 @@ export function ageUp(s, rng) {
   const cause = deathCause(s, rng);
   if (cause) return die(s, cause);
 
+  const wabak = yearWabak(s);
   if (s.log.length === before) addLog(s, ambient(s, rng));
 
-  // A milestone due this year, and most years a random event too: each waits its turn behind
-  // any question already asked (the SPM offer), in s.queue (choose asks the next).
+  // A pandemic's question, a milestone due this year, and most years a random event too: each
+  // waits its turn behind any question already asked (the SPM offer), in s.queue (choose asks the next).
   const sure = sureEvent(s, rng);
   const rolled = s.age >= 1 && rng() < 0.55 ? pickEvent(s, rng) : null;
   const fate = fateEvent(s, rng);
-  for (const ev of [sure, rolled, fate].filter(Boolean)) {
+  for (const ev of [wabak, sure, rolled, fate].filter(Boolean)) {
     ask(s, { kind: 'event', id: ev.id });
     s.seen = [...s.seen, ev.id].slice(-SEEN_KEPT);
   }
@@ -1235,6 +1254,30 @@ export function ageUp(s, rng) {
     delete s.sure[sure.id];
   }
   return s;
+}
+
+/**
+ * A pandemic this year (wabak.js): in its first year the outbreak's question, in its second the
+ * vaccine's, each once (s.marks); s.wabak keeps the player's choices for the one under way (its
+ * number `n`, `act`, `vaksin`). The year after it ends, a line in the diary. Returns the event
+ * to ask, or null.
+ */
+function yearWabak(s) {
+  s.marks ??= [];
+  const p = pandemicAt(s.born + s.age, s.world);
+  if (!p) {
+    if (s.wabak) {
+      const { name } = pandemicAt(s.born + s.age - 1, s.world) ?? {};
+      if (name) addLog(s, `Pandemik *${name}* akhirnya reda. Sekolah, pejabat dan kedai dibuka semula, tapi ramai keluarga masih berduka.`, 'peristiwa', 'relief');
+      delete s.wabak;
+    }
+    return null;
+  }
+  if (s.wabak?.n !== p.n) s.wabak = { n: p.n };
+  const id = p.k === 1 ? 'wabak' : 'wabak-vaksin';
+  if (s.marks.includes(`${id}:${p.n}`)) return null;
+  s.marks.push(`${id}:${p.n}`);
+  return eventById(id);
 }
 
 // ---------- takdir: the futures a life grows into (takdir.js) ----------
@@ -1376,7 +1419,7 @@ export function helpers(s, rng) {
     partner: () => partner(s),
     bond: (d) => { const p = partner(s); if (p) p.bond = clamp(p.bond + d); },
     meet: () => meetPartner(s, rng),
-    wed: (cost) => wed(s, cost),
+    wed: (cost) => { s.cue = 'wedding'; return wed(s, cost); }, // the event's line rings the wedding bells
     split: (by) => split(s, by),
     reunite: () => reunite(s),
     // Misfortune: a choice that costs the life (the event's words are written first), a house
@@ -1429,6 +1472,8 @@ export function helpers(s, rng) {
     loseJob: () => { const j = s.job; s.job = null; return j; },
     // A choice the life remembers (s.memories: key → the age it was made), for an event years
     // later that brings it back (events.js, "echoes"); `chance` that it ever will.
+    // A pandemic (wabak.js): the player's choice in it, `act` or `vaksin`.
+    wabak: (key, value) => { s.wabak = { ...s.wabak, [key]: value }; },
     remember: (key, chance = 1) => { if (rng() < chance) s.memories = { ...s.memories, [key]: s.age }; },
     forget: (key) => { if (s.memories) delete s.memories[key]; },
     // Takdir (takdir.js): a tendency up or down; a step of a future reached (with its post); the
@@ -1483,7 +1528,8 @@ export function choose(s, i, rng) {
     const choice = ev.choices[i] ?? ev.choices[0];
     const title = eventTitle(s, ev); // before the choice changes who is in the life
     const said = choice.do(helpers(s, rng), s);
-    addLog(s, `*${title}.* ${said}`, 'peristiwa');
+    addLog(s, `*${title}.* ${said}`, 'peristiwa', s.cue); // a sound the choice asked for (a wedding)
+    delete s.cue;
     if (s.fateNote) {
       addLog(s, s.fateNote, 'takdir');
       delete s.fateNote;
@@ -1889,7 +1935,7 @@ export function marry(s, rng) {
     addLog(s, `${man ? 'Pinangan anda kepada' : 'Ajakan anda untuk berkahwin dengan'} ${p.name} *ditolak*${why ? `: ${why}` : '. Belum sampai jodoh.'}`, 'sedih');
     return fail(man ? 'Pinangan ditolak' : 'Ajakan ditolak');
   }
-  addLog(s, `${wed(s, WEDDING_COST)} Majlisnya meriah.`, 'baik');
+  addLog(s, `${wed(s, WEDDING_COST)} Majlisnya meriah.`, 'baik', 'wedding');
   return ok('Selamat pengantin baharu!');
 }
 
@@ -2029,7 +2075,7 @@ export function haveBaby(s, rng) {
   p.tries = 0;
   stat(s, 'happy', 18);
   const bill = payBirth(s);
-  addLog(s, `*Tahniah!* Anda dikurniakan ${child.gender === 'L' ? 'anak lelaki' : 'anak perempuan'}, *${child.name}*.${bill}`, 'baik');
+  addLog(s, `*Tahniah!* Anda dikurniakan ${child.gender === 'L' ? 'anak lelaki' : 'anak perempuan'}, *${child.name}*.${bill}`, 'baik', 'baby');
   return ok(`Cahaya mata: ${child.name}!`);
 }
 
@@ -2053,7 +2099,7 @@ export function tryIvf(s, rng) {
   const child = addChild(s, rng, p);
   stat(s, 'happy', 22);
   const bill = payBirth(s);
-  addLog(s, `*Rawatan IVF berjaya!* Selepas penantian panjang, anda dikurniakan ${child.gender === 'L' ? 'anak lelaki' : 'anak perempuan'}, *${child.name}*.${bill}`, 'baik');
+  addLog(s, `*Rawatan IVF berjaya!* Selepas penantian panjang, anda dikurniakan ${child.gender === 'L' ? 'anak lelaki' : 'anak perempuan'}, *${child.name}*.${bill}`, 'baik', 'baby');
   return ok('IVF berjaya!');
 }
 
@@ -2073,7 +2119,7 @@ export function adopt(s, rng) {
   }
   const child = addChild(s, rng, p, int(rng, 0, 3), true);
   stat(s, 'happy', 18);
-  addLog(s, `Melalui Jabatan Kebajikan Masyarakat, anda menyambut *${child.name}* (${child.age ? `${child.age} tahun` : 'bayi'}) sebagai anak angkat. Rumah terasa lengkap.`, 'baik');
+  addLog(s, `Melalui Jabatan Kebajikan Masyarakat, anda menyambut *${child.name}* (${child.age ? `${child.age} tahun` : 'bayi'}) sebagai anak angkat. Rumah terasa lengkap.`, 'baik', 'baby');
   return ok('Anak angkat!');
 }
 
@@ -2311,6 +2357,7 @@ export function continueAs(s, id, rng, year) {
   const cls = share > 250000 ? 'T20' : share > 40000 ? 'M40' : s.cls;
   const next = newLife(rng, { name: child.name, gender: child.gender, eth: s.eth, state: s.state, cls, year }, {
     gen: s.gen,
+    world: s.world, // the same history of pandemics for the family
     age: child.age,
     money: share,
     smarts: s.stats.smarts,

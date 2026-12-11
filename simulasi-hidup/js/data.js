@@ -352,6 +352,10 @@ export const DISEASES = [
   { id: 'kanser-serviks', name: 'Kanser serviks', from: 30, w: [0, 0.4], drain: 5, risk: 0.08, cure: 0.35, cost: 30000, govCost: 500, cause: 'Kanser serviks.', stages: 4, signs: ['Pendarahan di luar kitaran haid', 'Sakit di bahagian pelvis dan pendarahan berterusan'] },
   { id: 'kanser-prostat', name: 'Kanser prostat', from: 55, w: [0.5, 0], drain: 4, risk: 0.05, cure: 0.35, cost: 35000, govCost: 500, cause: 'Kanser prostat.', stages: 4, signs: ['Kerap bangun kencing waktu malam dan aliran lemah', 'Sakit tulang belakang dan darah dalam air kencing'] },
   { id: 'kanser-nasofarinks', name: 'Kanser nasofarinks', from: 35, w: [0.25, 0.1], eth: { cina: 3, borneo: 2 }, drain: 6, risk: 0.1, cure: 0.3, cost: 40000, govCost: 500, cause: 'Kanser nasofarinks.', stages: 4, signs: ['Hidung berdarah sedikit dan sebelah telinga terasa tersumbat', 'Ketulan di leher makin besar dan sakit kepala berterusan'] },
+  // Only from a serious reaction to a pandemic's vaccine (wabak.js dose), never by chance (`w` 0):
+  // a heart left weakened by myocarditis, and blood that clots too readily. Treatment can mend them.
+  { id: 'miokarditis', name: 'Kerosakan otot jantung (selepas miokarditis)', from: 0, w: [0, 0], drain: 2, risk: 0.006, cure: 0.25, cost: 9000, cause: 'Kegagalan jantung akibat komplikasi miokarditis.' },
+  { id: 'darah-beku', name: 'Gangguan pembekuan darah', from: 0, w: [0, 0], drain: 1, risk: 0.005, cure: 0.3, cost: 6000, cause: 'Strok akibat darah beku.' },
 ];
 /**
  * TB and the cancers (`stages`) creep up in stages. They start with a warning sign (`signs[0]`)

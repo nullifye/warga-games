@@ -4,7 +4,10 @@
 // child...), coins for money, a falling minor line for sad news, a soft bell for other news, a
 // music box when a life begins, three slow tolls when it ends, and a hopeful rise when a child
 // carries the story on; a drum roll while a result is awaited, and a heartbeat when health is
-// near its end. The diary's tones (life.js addLog) choose which: cueFor, below, is pure.
+// near its end. Some moments have their own: a pandemic (an uneasy drone and a distant siren) and
+// its end (a sigh of relief), a relative's death (one deep toll), a pet's (a small music box
+// falling), an illness found (a hollow low note), a wedding (a peal of bells), a baby (a rattle and
+// a music box). The diary's tones and cues (life.js addLog) choose which: cueFor, below, is pure.
 let ctx = null;
 let muted = false;
 let noise = null;
@@ -136,6 +139,41 @@ const SOUNDS = {
     tone('sine', 62, 0.2, 0.16, t, { slide: 0.8 });
     tone('sine', 55, 0.13, 0.16, t + 0.24, { slide: 0.8 });
   }),
+  // A pandemic: a low drone a tritone apart, swelling, and a siren far off, rising and falling.
+  pandemic: () => {
+    tone('sine', 110, 0.07, 2.4, 0, { wet: true });
+    tone('sine', 155.6, 0.045, 2.4, 0.15, { wet: true });
+    tone('triangle', 55, 0.05, 2.2);
+    tone('sine', 560, 0.022, 0.9, 0.35, { slide: 1.45, wet: true });
+    tone('sine', 812, 0.022, 0.9, 1.25, { slide: 0.69, wet: true });
+  },
+  // A pandemic over: a breath out, then a slow major rise.
+  relief: () => {
+    rustle(0.03, 0.7, 900, 300);
+    [392, 494, 587, 784].forEach((f, i) => pluck(f, 0.05, 0.7, 0.3 + i * 0.18));
+  },
+  // A relative gone: one deep toll, then a quiet falling line.
+  kin: () => {
+    bell(165, 0.12, 2.6);
+    tone('sine', 82.5, 0.05, 2.2);
+    [392, 330, 262].forEach((f, i) => tone('sine', f, 0.05, i === 2 ? 1.4 : 0.55, 1.1 + i * 0.4, { wet: true }));
+  },
+  // A pet gone: a small music box, falling and slowing.
+  pet: () => [1319, 1175, 988, 880, 659].forEach((f, i) => bell(f, 0.035, i === 4 ? 1.3 : 0.4, i * (0.2 + i * 0.04))),
+  // An illness found: a hollow low note rubbing against its neighbour, sinking.
+  ill: () => {
+    tone('triangle', 196, 0.06, 0.6);
+    tone('triangle', 207.7, 0.045, 0.6);
+    tone('sine', 147, 0.06, 1, 0.45, { slide: 0.85, wet: true });
+  },
+  // A wedding: a peal of bells, twice down the scale.
+  wedding: () => [1568, 1397, 1319, 1175, 1047, 1568, 1397, 1319, 1175, 1047].forEach((f, i) => bell(f, 0.03, i === 9 ? 1.4 : 0.5, i * 0.13 + (i >= 5 ? 0.15 : 0))),
+  // A baby: a rattle shaken twice, then a music box rising.
+  baby: () => {
+    rustle(0.03, 0.09, 5000, 7000);
+    rustle(0.03, 0.09, 5000, 7000, 0.16);
+    [1047, 1319, 1568, 2093].forEach((f, i) => bell(f, 0.035, i === 3 ? 1.1 : 0.4, 0.35 + i * 0.15));
+  },
   // A child carries the story on: a hopeful rise.
   heir: () => {
     [392, 523, 659, 784].forEach((f, i) => pluck(f, 0.055, 0.55, i * 0.14));
@@ -150,14 +188,18 @@ export function play(name) {
 
 /** The diary's tones (life.js addLog), strongest first, and the sound each one plays. */
 const TONES = [['sedih', 'sad'], ['takdir', 'heir'], ['baik', 'good'], ['wang', 'money'], ['peristiwa', 'news']];
+/** The moments with a sound of their own (a line's `cue`, or a question's), strongest first. */
+export const CUES = ['kin', 'pet', 'pandemic', 'ill', 'wedding', 'baby', 'relief'];
 
 /**
  * The one sound for what just happened: the diary lines it wrote (`entries`), whether the life
- * just ended (`died`) and whether a question now waits (`asks`). Death first, then the strongest
+ * just ended (`died`), whether a question now waits (`asks`) and its own sound (`askCue`: a
+ * pandemic's). Death first, then the strongest moment with a sound of its own, then the strongest
  * tone, then a question; null if nothing stands out.
  */
-export function cueFor(entries, { died = false, asks = false } = {}) {
+export function cueFor(entries, { died = false, asks = false, askCue = null } = {}) {
   if (died) return 'death';
+  for (const c of CUES) if (askCue === c || entries.some((e) => e.cue === c)) return c;
   for (const [t, name] of TONES) if (entries.some((e) => e.tone === t)) return name;
   return asks ? 'event' : null;
 }

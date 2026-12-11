@@ -18,6 +18,7 @@
 
 import { JOBS } from './data.js';
 import { TAKDIR_EVENTS, PRISON } from './takdir.js';
+import { WABAK_EVENTS } from './wabak.js';
 
 // The first years (1 to 4): a toddler's life, the Malay ways of welcoming a child (Melayu only),
 // and the government's help for babies and small children: free immunisation at the Klinik
@@ -1783,6 +1784,7 @@ export const EVENTS = [
   ...STAGES,
   ...HUTANG,
   ...CRISIS,
+  ...WABAK_EVENTS,
   {
     id: 'van-coklat', min: 5, max: 10,
     title: 'Van air coklat datang ke sekolah',
