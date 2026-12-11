@@ -65,12 +65,16 @@ for (const s of SURAHS) s.ayat.forEach((_, i) => {
 
 // ---------- the kinds of question ----------
 
-/** Sambung Ayat (and Dengar & Sambung, with the ayah heard rather than read): which ayah comes next? */
-function sambung(ctx, no, { listen = false } = {}) {
+/**
+ * Sambung Ayat (and Dengar & Sambung, with the ayah heard rather than read): which ayah comes
+ * next? With `before` (Ayat Sebelum): which ayah comes before it?
+ */
+function sambung(ctx, no, { listen = false, before = false, at = null } = {}) {
   const s = BY_NO[no];
   if (s.ayat.length < 2) return null;
-  const a = 1 + Math.floor(ctx.rng() * (s.ayat.length - 1));
-  const right = { no, a: a + 1 };
+  const first = at ?? 1 + Math.floor(ctx.rng() * (s.ayat.length - 1));
+  const a = before ? first + 1 : first; // the ayah shown
+  const right = { no, a: before ? first : first + 1 };
   // Other ayat of this surah first, then of the surahs beside it; never the shown ayah or the
   // answer's own text, and no two options that open with the same words.
   const near = [no, no + 1, no - 1, no + 2, no - 2].filter((n) => BY_NO[n]);
@@ -82,12 +86,12 @@ function sambung(ctx, no, { listen = false } = {}) {
   if (others.length < 3) return null;
   const { options, answer } = place(ctx.rng, right, others);
   return {
-    type: listen ? 'dengar' : 'sambung', surah: no, ayah: a, input: 'choice',
-    ask: listen ? 'Dengar ayat ini. Apakah ayat seterusnya?' : 'Apakah ayat seterusnya?',
+    type: before ? 'sebelum' : listen ? 'dengar' : 'sambung', surah: no, ayah: a, input: 'choice',
+    ask: before ? 'Apakah ayat sebelum ayat ini?' : listen ? 'Dengar ayat ini. Apakah ayat seterusnya?' : 'Apakah ayat seterusnya?',
     show: { ayah: [no, a], hide: listen, audio: listen },
     options: options.map((o) => ({ text: opening(o.no, o.a), ar: true })),
     answer,
-    reveal: { ayah: [no, a + 1] },
+    reveal: { ayah: [no, right.a] },
   };
 }
 
@@ -113,7 +117,7 @@ function isi(ctx, no) {
   const spots = [];
   for (let a = 1; a <= s.ayat.length; a++) {
     const cw = cWords(no, a);
-    if (cw.length < 2) continue;
+    if (cw.length < 2 || (ctx.at && a !== ctx.at)) continue;
     cw.forEach((w, i) => {
       const n = (ctx.level === 'sederhana' ? spelling(w) : normalize(w).replace(/ /g, '')).length;
       if (n >= 3 && n <= maxLetters) spots.push({ a, i });
@@ -177,11 +181,11 @@ function susun(ctx, no) {
 }
 
 /**
- * Suai Padan: four pairs. Mudah: surah names with their opening words. Sederhana: short ayat with
- * their meanings (when the meanings are there), else as Mudah.
+ * Suai Padan: four pairs. Mudah: surah names with their opening words. Sederhana and Mahir: short
+ * ayat with their meanings (when the meanings are there), else as Mudah.
  */
 function padan(ctx, no) {
-  if (ctx.level === 'sederhana' && ctx.maksud) {
+  if (ctx.level !== 'mudah' && ctx.maksud) {
     const shortOnes = (n) => range(BY_NO[n].ayat.length).filter((a) => uWords(n, a).length <= 6 && (ctx.maksud[n]?.[a - 1]?.length ?? 999) <= 90);
     let pool = shortOnes(no).map((a) => ({ no, a }));
     if (pool.length < 4) pool = pool.concat(ORDER.filter((n) => n !== no).flatMap((n) => shortOnes(n).map((a) => ({ no: n, a }))));
@@ -272,7 +276,8 @@ function tulis(ctx, no) {
   return {
     type: 'tulis', surah: no, ayah: a, input: 'type', script: 'ar', judge: 'ayah',
     ask: a > 1 ? 'Tulis ayat selepas ayat ini.' : `Tulis ayat pertama Surah ${nameOf(no)}.`,
-    show: a > 1 ? { ayah: [no, a - 1], cue: true } : {},
+    // The first ayah has none before it: its words show as dots, as many as there are to type.
+    show: a > 1 ? { ayah: [no, a - 1], cue: true } : { ayah: [no, 1], part: [0, cWords(no, 1).length] },
     words: cWords(no, a), answers: [s.ayat[a - 1][1]], reveal: { ayah: [no, a] },
   };
 }
@@ -283,14 +288,16 @@ function tulis(ctx, no) {
  */
 export const TYPES = {
   sambung: { make: (c, n) => sambung(c, n), levels: ['mudah', 'sederhana'], most: 3 },
+  sebelum: { make: (c, n) => sambung(c, n, { before: true }), levels: ['sederhana', 'mahir'], most: 2 },
   dengar: { make: (c, n) => sambung(c, n, { listen: true }), levels: ['sederhana', 'mahir'], most: 2, online: true },
   teka: { make: teka, levels: ['mudah', 'sederhana', 'mahir'], most: 2, many: true },
   isi: { make: isi, levels: ['mudah', 'sederhana', 'mahir'], most: 3 },
   susun: { make: susun, levels: ['sederhana', 'mahir'], most: 3 },
-  padan: { make: padan, levels: ['mudah', 'sederhana'], most: 2 },
+  padan: { make: padan, levels: ['mudah', 'sederhana', 'mahir'], most: 2 },
   urutan: { make: urutan, levels: ['mudah'], most: 1 },
   bilangan: { make: bilangan, levels: ['mudah'], most: 1 },
-  maksud: { make: maksud, levels: ['mudah', 'sederhana'], most: 2, meaning: true },
+  // Tafsir is hard for a child on Mudah: Sederhana and Mahir only.
+  maksud: { make: maksud, levels: ['sederhana', 'mahir'], most: 2, meaning: true },
   tulis: { make: tulis, levels: ['mahir'], most: 3 },
 };
 
@@ -328,6 +335,88 @@ export function makeRound({ seed, level, scope, maksud: m = null, online = false
     seen.add(q.key);
     used.set(kind, (used.get(kind) ?? 0) + 1);
     out.push(q);
+  }
+  return out;
+}
+
+/** A drill takes a long ayah in parts of at most this many words. */
+export const PART_WORDS = 8;
+
+/** `n` words in parts of at most `most`, as even as can be: [[start, end], …]. 15 words: 8 and 7. */
+export function partsOf(n, most = PART_WORDS) {
+  const k = Math.max(1, Math.ceil(n / most));
+  const size = Math.ceil(n / k);
+  return Array.from({ length: k }, (_, i) => [i * size, Math.min(n, (i + 1) * size)]);
+}
+
+/** Susun on ayah `ctx.at`: its words to put in order, a long ayah a part at a time. */
+function drillSusun(ctx, no) {
+  const a = ctx.at;
+  const all = uWords(no, a);
+  if (all.length < 2) return [];
+  const parts = partsOf(all.length);
+  return parts.map(([b, e], i) => {
+    const right = all.slice(b, e);
+    let tiles = shuffle(right, ctx.rng);
+    for (let t = 0; t < 5 && tiles.join(' ') === right.join(' '); t++) tiles = shuffle(right, ctx.rng);
+    return {
+      type: 'susun', surah: no, ayah: a, input: 'order',
+      ask: parts.length > 1 ? `Susun perkataan ayat ini, bahagian ${i + 1} / ${parts.length}.` : 'Susun perkataan mengikut ayat.',
+      // The words before this part show; this part's words are dots.
+      show: { ayah: [no, a], part: [b, e], cut: parts.length > 1 },
+      part: [b, e], tiles: tiles.map((text) => ({ text, ar: true })), answer: right, reveal: { ayah: [no, a] },
+    };
+  });
+}
+
+/** Tulis on ayah `ctx.at`: typed whole, a long ayah a part at a time, the words before it as the cue. */
+function drillTulis(ctx, no) {
+  const a = ctx.at;
+  const cw = cWords(no, a);
+  const parts = partsOf(cw.length);
+  return parts.map(([b, e], i) => ({
+    type: 'tulis', surah: no, ayah: a, input: 'type', script: 'ar', judge: 'ayah',
+    ask: parts.length > 1 ? `Tulis ayat ${a}, bahagian ${i + 1} / ${parts.length}.`
+      : a > 1 ? 'Tulis ayat selepas ayat ini.' : `Tulis ayat pertama Surah ${nameOf(no)}.`,
+    show: i > 0 || a === 1 ? { ayah: [no, a], part: [b, e], cue: true } : { ayah: [no, a - 1], cue: true },
+    part: [b, e], words: cw.slice(b, e), answers: [cw.slice(b, e).join(' ')], reveal: { ayah: [no, a] },
+  }));
+}
+
+/**
+ * Sambung Surah on ayah `ctx.at`: the surah so far (up to three ayat, the chain) and the next
+ * ayah to pick from four, until the surah ends.
+ */
+function drillSambung(ctx, no) {
+  if (ctx.at >= BY_NO[no].ayat.length) return [];
+  const q = sambung(ctx, no, { at: ctx.at });
+  if (!q) return [];
+  q.show.from = Math.max(1, ctx.at - 2);
+  if (ctx.at === 1) q.ask = 'Surah ini bermula begini. Apakah ayat seterusnya?';
+  return [q];
+}
+
+/** The surah's own drills (from its card): one kind through every ayah, in order. */
+export const DRILLS = {
+  sambung: { make: drillSambung, name: 'Sambung Surah' },
+  isi: { make: (ctx, no) => [isi(ctx, no)], name: 'Isi Tempat Kosong' },
+  susun: { make: drillSusun, name: 'Susun Ayat' },
+  tulis: { make: drillTulis, name: 'Tulis Surah' },
+};
+
+/**
+ * A drill: questions of `kind` on each ayah of surah `no`, first to last (an ayah too short for
+ * it is passed over, a long one taken in parts), so the whole surah is gone through. No clock.
+ */
+export function makeDrill({ seed, level, no, kind }) {
+  const rng = mulberry32(seed);
+  const out = [];
+  for (let at = 1; at <= BY_NO[no].ayat.length; at++) {
+    for (const q of DRILLS[kind].make({ rng, level, at }, no)) {
+      if (!q) continue;
+      q.key = `${q.type}:${q.surah}:${q.ayah}:${q.show?.blank ?? q.part?.[0] ?? ''}`;
+      out.push(q);
+    }
   }
   return out;
 }

@@ -1102,26 +1102,53 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   sides where her arms come out), over a slate-blue baju kurung: calm colours for the class.
 - **Sound**: besides the effects, the teacher murmurs while their words are typed out (a soft
   syllable on each vowel, at most one every 75 ms, pitched for the ustaz or the ustazah), and
-  **Suasana** plays the class's surroundings very softly: a breeze (low noise, rising and falling)
-  and a bird outside now and then. Never music. Both are synthesised (`js/sound.js`), follow the
-  **Bunyi** switch, and each has its own switch under it: **Suara Guru** (on to begin with) and
-  **Suasana** (off to begin with: a sound in the background is for the player, or the class's
-  teacher, to turn on, not for an update to). They start on the first touch (browsers
-  require one) and keep away while the qari recites; Suasana also stops on the oral test's screen
-  (the microphone would hear it) and while the page is out of sight, and the murmur never plays
-  while the microphone listens.
+  after an answer says the bubble line's opening aloud: "Syabas, kamu betul!", "Tahniah, kamu
+  betul!" or "Jawapan kamu betul!" when right, "Cuba lagi, kamu boleh!", "Kamu boleh, cuba
+  lagi!" or "Sikit lagi, cuba lagi!" when not. Six small files (`audio/guru/`, about 50 KB in
+  all), made once with Meta's open Malay voice, MMS-TTS (`facebook/mms-tts-zlm`, CC BY-NC 4.0,
+  free for non-commercial use with credit, as Cara Bermain gives) by `tools/huffaz-voice.py`;
+  each phrase was checked with a speech recogniser (Whisper, Malay), which heard it word for
+  word. A lone word ("Syabas!") the voice says unclearly, hence short phrases. They play through
+  WebAudio (so inside AppsWarga and offline too), a little slower for the ustaz and faster
+  (higher) for the ustazah; a line that doesn't start with one of them is not voiced. No
+  background sound and no music. The effects follow the **Bunyi** switch, the teacher's voice the **Suara Guru** switch
+  under it. They start on the first touch (browsers require one) and keep away while the qari
+  recites; the murmur never plays while the microphone listens or the teacher speaks aloud.
+- In the last 5 seconds "Cepat sikit…" or "Hampir habis!" pops up in a small bubble of its own on
+  the main bubble's bottom-right corner, its tail pointing up at it: the question stays in sight
+  to the end, and the teacher's face and the answers stay clear (checked down to 320 px wide).
 - **Ujian Bertulis**: 10 questions on one surah (its card), the surahs due for review, or the
-  whole Juz (the map's ➜). Three levels: **Mudah** (choices, a second try at half marks, ×1.5
-  time), **Sederhana**, **Mahir** (typed Arabic). Question kinds (`js/bank.js`, seeded):
+  whole Juz (the map's **Ujian**: 10 questions at random from all 37 surahs, a new set each
+  time, at the player's level, with the 25% bonus). Three levels: **Mudah** (choices, a second try at half
+  marks, ×1.5 time), **Sederhana**, **Mahir** (typed Arabic). Question kinds (`js/bank.js`,
+  seeded):
   - Sambung Ayat (M, S): the next ayah, from 4; **Dengar & Sambung** (S, Mh, online only): the
-    same after hearing the ayah from the qari.
+    same after hearing the ayah from the qari; **Ayat Sebelum** (S, Mh): the ayah before, from 4
+    (the answer shows above the ayah, in the Mushaf's order).
   - Teka Surah (all; not in a one-surah round): which surah an ayah is from; typed in Rumi above
     Mudah, any common spelling ('an nas', 'annas', 'al-nas'), but another surah's name is wrong.
   - Isi Tempat Kosong (all): the missing word, from 4 (M), from letter tiles (S) or typed (Mh).
   - Susun Ayat (S, Mh): an ayah's words (up to 8) in order, right to left.
-  - Suai Padan (M, S): 4 pairs, surah ↔ its opening (M) or ayah ↔ its meaning (S).
-  - Urutan Surah and Bilangan Ayat (M), Maksud Ayat (M, S: needs the translation), Tulis Ayat
-    (Mh: a short ayah, up to 6 words, typed whole).
+  - Suai Padan (all): 4 pairs, surah ↔ its opening (M) or ayah ↔ its meaning (S, Mh).
+  - Urutan Surah and Bilangan Ayat (M), Maksud Ayat (S, Mh: needs the translation), Tulis Ayat
+    (Mh: a short ayah, up to 6 words, typed whole). Tafsir (meanings) is never on Mudah: too
+    hard for a child starting out.
+- **Latihan Seluruh Surah** (a surah's card): **Sambung**, **Isi**, **Susun** or **Tulis**, one
+  question of that kind on every ayah, first to last (`makeDrill`; an ayah too short for it is
+  passed over), at the player's level for Isi. Sambung walks the surah: the card shows the ayat
+  so far (up to 3, the earlier ones faded) and the player picks the next from 4, to the end. No clock (and so no time bonus): a long surah takes its time.
+  An ayah longer than 8 words (`PART_WORDS`) comes in even parts (`partsOf`: 15 words are 8 and
+  7), each its own question: the card shows the words before the part, and the part's as dots;
+  Tulis's first part has the ayah before as its cue. Played, paused and recorded as a round. On
+  the board a drill counts as one 10-question round: each question's points × 10 ÷ the drill's
+  questions (`drillX`; An-Naba' Sambung, 39, at about a quarter, which the result says), so
+  drilling a long surah isn't the way up the board; a drill of 10 or fewer counts in full.
+- The question is said once, by the teacher, in the bubble (the bank's `ask`), not again under
+  it. The surah's card is there only with an ayah to show (its surah and number on top), so
+  Bilangan Ayat has none until answered, when it shows the count and the whole surah, its ayat
+  numbered; the first ayah to write shows as dots, one for each word. A 15-mark question has a
+  small tag over it.
+  A whole ayah is typed into a box that wraps and grows, kept in sight above the keyboard.
 - Each question's card starts with the surah it is on and the ayah shown, in Rumi and Arabic
   (`Surah Al-Fil · Ayat 3 … سورة الفيل`). Not on Teka Surah, whose surah is the answer (`Surah ?`,
   the ayah's number hidden too until answered), nor on questions over several surahs (Urutan
@@ -1131,9 +1158,12 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   so the board limits are unchanged. The result counts the skips, and the review list marks them.
 - The game has its own Arabic keyboard (28 letters and the hamza forms), always, since few
   phones have one; Rumi and digits use it only on a touch screen. It is Arked Warga's keyboard
-  (`shared/keyboard.js`, the look in base.css), laid out as Duga Kata's: the last row starts with
-  a wide **SEMAK** in the game's colour and ends with Padam; Rumi letters show in capitals; the
-  Arabic one has a space for Tulis Ayat; numbers get a 3-by-3 pad. Rumi has the hyphen and the
+  (`shared/keyboard.js`, the look in base.css), laid out as a phone's: Padam ends the third row,
+  and the Arabic one's last row has a wide space in the middle (for Tulis Ayat) between the hamza
+  letters; Rumi letters show in capitals; numbers get a 3-by-3 pad with SEMAK at its bottom
+  left. **Semak** also sits beside Langkau, above the keyboard. A key answers as the finger lifts
+  and the keyboard then goes; the phone's click that follows the tap would land on Seterusnya,
+  now under the finger, so it is swallowed. Rumi has the hyphen and the
   apostrophe of surah names, and writes a name with its own capitals (`autoCap` in `rules.js`:
   after the start, a hyphen or a space, and an apostrophe that opens a part), so typing
   `al-lail` shows **Al-Lail** and `an-nazi'at` **An-Nazi'at**; AppsWarga's web view brings no
@@ -1173,9 +1203,11 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   answer is shown, and the round goes on (no lives, no game over).
 - **Marks** (for the player): 10 a question with part marks (orders and pairs by the share
   right, Tulis Ayat by words right, a 'close' word 5, a skip −2). Questions on meaning (tafsir:
-  Maksud Ayat, and Suai Padan of ayat with their meanings) are worth 15 (`MEANING_WEIGHT` 1.5,
-  a skip −3), since they ask for the ayah to be understood, which is hard without some Arabic;
-  their card says so. A question left unanswered (the round ended early) counts 0 of its marks,
+  Maksud Ayat, and Suai Padan of ayat with their meanings) and those typed in Arabic (Isi on
+  Mahir, Tulis Ayat) are worth 15 (`MEANING_WEIGHT` 1.5, a skip −3): the first ask for the ayah
+  to be understood, which is hard without some Arabic, the second for it spelt from memory; a tag
+  over the question says so. Their points go up as much, but never past Mahir's worth, so the
+  board limits hold. A question left unanswered (the round ended early) counts 0 of its marks,
   so 6 right of 10 is 60%, not 100%; it isn't listed among the ones to revise. All of it as a
   percentage and a tahfiz grade:
   **Mumtaz** 90+ (★★★), **Jayyid Jiddan** 80+ (★★), **Jayyid** 65+ (★), **Maqbul** 50+,
@@ -1185,12 +1217,15 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   none on Mudah) × the streak (×1.5 from 3 right in a row, ×2 from 6) × the round (`roundX`):
   ×1.25 for the whole Juz (Juz 'Amma, Cabaran Harian) and Ulang Kaji; the same surah(s) count
   in full twice a day, then ×0.5 (kept on the phone by surah set; the whole Juz is never
-  halved). A question on meaning earns ×1.5 (asked on Mudah and Sederhana only, so at most
-  Sederhana's ×2 × 1.5 = Mahir's ×3: the limits below hold). A skip is −4, −8 or −12 (×1.5 on
-  meaning). The answers open as soon as the question shows, while the
+  halved). A question on meaning or typed in Arabic earns ×1.5, but never past Mahir's ×3
+  (Sederhana's ×2 × 1.5 = 3; on Mahir it is worth more marks, not more points): the limits below
+  hold. A skip is −4, −8 or −12 (×1.5 on those, up to −12). A whole-surah drill has no time
+  bonus and is spread to a 10-question round's worth (`drillX`). The answers open as soon as the question shows, while the
   teacher is still asking; an answer before the clock starts keeps its whole time bonus. The
   result shows the round's multiplier in words ("Mata bonus 25% dari seluruh Juz 'Amma", "Mata
-  50% sahaja: kali ke-3 hari ini…") and how many surahs are hafal.
+  50% sahaja: kali ke-3 hari ini…", "Mata 26%: latihan 39 soalan dikira setara ujian 10
+  soalan") and how many surahs are hafal. Its **Betul** tile is the questions fully right (8/10);
+  the marks (95 / 105) are on the line under it.
 - Score limits: a question earns at most 20 × 3 × 1.3 × 2 × 1.25 = 195. A round's streak builds
   from the first answer (×1, ×1, ×1.5 three times, ×2 five times), so at most 1,609: **1,650**.
   195 in the fastest believable second a question (`FASTEST_S`: read, tap, Seterusnya; the game
@@ -1246,7 +1281,9 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
 - Text: Tanzil.net (CC BY 3.0, unchanged), shown in Amiri Quran, which comes with the game
   (`fonts/`, its Arabic letters only, SIL Open Font License in `fonts/OFL.txt`), so the ayat look
   right offline and where Google Fonts is blocked. Audio: Mishary Rashid Alafasy, ayah by ayah
-  from everyayah.com, played on a tap; the buttons hide when offline. The next question's ayah is
+  from everyayah.com, played on a tap; the buttons hide when offline. Every ayah plays through
+  one audio element: Android's web view lets an element play only once a tap has started it, so
+  a new one for each ayah stopped Dengar semua after the first. The next question's ayah is
   fetched while the current one is open. A browser refusing to play before a tap (autoplay) is
   not a failure: the Dengar button pulses instead; three files that fail to load turn the qari
   off for the session. Translation: Abdullah Muhammad Basmeih, as published by Tanzil

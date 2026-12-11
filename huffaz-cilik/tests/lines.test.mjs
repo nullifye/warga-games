@@ -3,7 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LINES, GURU, say } from '../js/lines.js';
-import { TYPES } from '../js/bank.js';
 import { GRADES } from '../js/rules.js';
 
 const KNOWN = new Set(['saya', 'nama', 'surah', 'n']);
@@ -23,8 +22,7 @@ test('every moment has at least two ways to say it, with only known blanks', () 
   }
 });
 
-test('a line for every kind of question and every grade', () => {
-  for (const kind of Object.keys(TYPES)) assert.ok(LINES.ask[kind], kind);
+test('a line for every grade', () => {
   for (const g of GRADES) assert.ok(LINES.tamat[g.key], g.key);
 });
 

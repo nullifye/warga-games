@@ -6,16 +6,16 @@ import {
   GAME_ID, ROUND, LEVELS, LEVEL_NAME, SOON_S, partFor, pointsFor, timeLimit, summary, combo,
   gradeFor, isHafal, starsFor, dueToday, updateSurah, updateStreak, streakNow, judgeName,
   dailySeed, dailyLevel, dueCount, SKIP_PART, oralCovered, roundX, scopeKey, autoCap,
-  weightOf, marksOf, isMeaning,
+  weightOf, marksOf, isMeaning, drillX, REPEAT_FULL,
 } from './rules.js';
-import { makeRound, ORDER, surahOf, nameOf } from './bank.js';
+import { makeRound, makeDrill, DRILLS, ORDER, surahOf, nameOf } from './bank.js';
 import { BASMALAH } from './juz30.js';
 import { NAMES } from './names.js';
 import { words, tokenize, judgeWord, align } from './arabic.js';
 import { LINES } from './lines.js';
 import { createBubble } from './dialog.js';
 import { guruSvg, rosette, stars, ICONS } from './art.js';
-import { setMuted, setQuiet, unlockSound, play as playSound, voice, setAmbience, holdAmbience } from './sound.js';
+import { setMuted, setQuiet, unlockSound, play as playSound, voice, speak, speaking } from './sound.js';
 import { playAyah, playAyat, stopAll, qariAvailable, onQari, preloadAyah, isBlocked } from './qari.js';
 import { $, h, button, arabic, svgInto, toast, fmt, formatTime, line, ayahOf, wait } from './ui.js';
 import { K, storeGet, storeSet, storeDel, settings, saveSetting, progress, stats, todaysDaily, roundsToday, countRound } from './store.js';
@@ -107,10 +107,15 @@ let voiceOn = settings().voice; // the Suara Guru switch (renderSound keeps it)
 
 /** The teacher's murmur as their words are typed, never while the oral test's microphone listens. */
 function murmur() {
-  if (voiceOn && !currentOral()?.reciter?.running) voice(guruNow);
+  if (voiceOn && !speaking() && !currentOral()?.reciter?.running) voice(guruNow);
 }
 
 const talk = { onTalk: teacher.talk, onSyllable: murmur };
+
+/** After an answer the teacher says the line's opening words aloud ("Syabas, kamu betul!"). */
+function sayAloud(text) {
+  if (voiceOn) speak(text, guruNow);
+}
 const bubbles = {
   home: createBubble($('#home-bubble'), talk),
   game: createBubble($('#game-bubble'), talk),
@@ -126,8 +131,6 @@ initOral({ show: (name) => show(name), mountStage: (name) => mountStage(name), c
 function show(name) {
   for (const s of SCREENS) $(`#screen-${s}`).hidden = s !== name;
   document.body.dataset.screen = name;
-  // The surroundings stay quiet on the oral test's screen: the microphone would hear them.
-  holdAmbience('oral', name === 'oral');
   window.scrollTo(0, 0);
 }
 
@@ -195,20 +198,15 @@ function route() {
 // ---------- home ----------
 
 function renderSound() {
-  const { sound: on, ambience, voice: talk } = settings();
+  const { sound: on, voice: talk } = settings();
   $('#set-sound').setAttribute('aria-checked', String(on));
   $('#set-sound-hint').textContent = on ? 'Kesan bunyi' : 'Senyap';
   const vo = $('#set-voice');
   vo.setAttribute('aria-checked', String(talk));
   vo.setAttribute('aria-disabled', String(!on));
-  $('#set-voice-hint').textContent = !on ? 'Hidupkan Bunyi dahulu' : talk ? 'Guru bergumam perlahan semasa bercakap' : 'Guru bercakap tanpa bunyi';
+  $('#set-voice-hint').textContent = !on ? 'Hidupkan Bunyi dahulu' : talk ? 'Guru menyebut "Syabas!" atau "Cuba lagi!"' : 'Guru bercakap tanpa bunyi';
   voiceOn = talk;
-  const amb = $('#set-ambience');
-  amb.setAttribute('aria-checked', String(ambience));
-  amb.setAttribute('aria-disabled', String(!on));
-  $('#set-ambience-hint').textContent = !on ? 'Hidupkan Bunyi dahulu' : ambience ? 'Angin dan kicauan burung, perlahan' : 'Tiada bunyi latar';
   setMuted(!on);
-  setAmbience(ambience);
 }
 
 const LEVEL_HINT = {
@@ -395,6 +393,11 @@ function renderSurah(no) {
   $('#surah-write-hint').textContent = `${ROUND} soalan · ${LEVEL_NAME[settings().level]}`;
   $('#surah-read').onclick = () => go(`baca/${no}`);
   $('#surah-write').onclick = () => askRound({ scope: [no], title: `Surah ${n.ms}` });
+  // The drills: one kind of question through every ayah of the surah.
+  for (const b of document.querySelectorAll('#surah-drills [data-drill]')) {
+    b.onclick = () => askRound({ scope: [no], title: `${DRILLS[b.dataset.drill].name}: ${n.ms}`, drill: b.dataset.drill });
+  }
+  $('#surah-drill-hint').textContent = `${s.ayat.length} ayat, satu demi satu · ${LEVEL_NAME[settings().level]}`;
   $('#surah-oral').onclick = () => go(`lisan/${no}`);
 }
 
@@ -489,8 +492,8 @@ function stopReading() {
 // ---------- the written round ----------
 
 /** Asks for a round (from a button): it starts once the route is there, with a profile. */
-function askRound({ scope, title, level = settings().level, review = false }) {
-  pendingRound = { scope, title, level, review, daily: false };
+function askRound({ scope, title, level = settings().level, review = false, drill = null }) {
+  pendingRound = { scope, title, level, review, drill, daily: false };
   go('ujian');
 }
 
@@ -511,7 +514,7 @@ async function startDaily() {
 }
 
 function startRound(opts) {
-  const { scope, title, level, review = false, daily = false, date = null, seed = randomSeed(), online = qariAvailable(), replace = false } = opts;
+  const { scope, title, level, review = false, drill = null, daily = false, date = null, seed = randomSeed(), online = qariAvailable(), replace = false } = opts;
   pendingRound = null;
   // One written round can wait at a time: a new one ends the one put aside (its points recorded),
   // once the player says so.
@@ -521,12 +524,13 @@ function startRound(opts) {
     endSaved({ show: false });
   }
   unlockSound();
-  const questions = makeRound({ seed, level, scope, maksud: MAKSUD, online });
-  // The round's multiplier: the whole Juz and Ulang Kaji more, the same surah(s) a third time today less.
+  const questions = drill ? makeDrill({ seed, level, no: scope[0], kind: drill }) : makeRound({ seed, level, scope, maksud: MAKSUD, online });
+  // The round's multiplier: the whole Juz and Ulang Kaji more, the same surah(s) a third time today
+  // less, a long drill spread to a 10-question round's worth (drillX).
   const playedToday = roundsToday()[scopeKey(scope)] ?? 0;
   round = {
-    questions, answers: [], i: -1, level, scope, title, daily, date, review, playedToday,
-    x: roundX({ scope, daily, review, playedToday }),
+    questions, answers: [], i: -1, level, scope, title, daily, date, review, drill, playedToday,
+    x: roundX({ scope, daily, review, playedToday }) * (drill ? drillX(questions.length) : 1),
     points: 0, streak: 0, bestStreak: 0, started: performance.now(), pausedMs: 0, pausedAt: 0,
     phase: 'intro', clock: null, finished: false, leaving: false,
   };
@@ -538,6 +542,7 @@ function startRound(opts) {
   mountStage('game');
   $('#game-title').textContent = title;
   $('#qcard').replaceChildren();
+  $('#qworth').hidden = true;
   $('#answers').replaceChildren();
   setFoot(null);
   renderClock(1, null);
@@ -597,6 +602,7 @@ function ask(i, resume = null) {
   if (resume) Object.assign(r.clock, { left: resumeLeft(r.limit, resume.left), away: true, toldAway: true });
   renderSub();
   renderClock(r.clock.left / r.limit, r.clock.left);
+  $('#clock').style.visibility = r.drill ? 'hidden' : '';
   caption(`Soalan ${i + 1} / ${r.questions.length}`);
   setFoot(null);
   renderQuestion(q);
@@ -613,11 +619,11 @@ function ask(i, resume = null) {
   r.phase = 'answer';
   enableAnswers(true);
   teacher.pose('point');
-  const prompt = line(LINES.ask[q.type] ?? [q.ask], { surah: nameOf(q.surah) });
-  bubbles.game.say(prompt).then(() => {
+  // The teacher asks the question itself: it is said once, in the bubble, not again below it.
+  bubbles.game.say(q.ask).then(() => {
     // Already answered (or left) while the teacher spoke: no clock, and no ayah to play.
     if (round !== r || r.i !== i || r.phase !== 'answer') return;
-    startClock();
+    if (!r.drill) startClock(); // a drill through the surah has no clock
     setTimeout(() => { if (round === r && r.i === i && r.phase === 'answer') teacher.pose('idle'); }, 1500);
     if (q.show?.audio) playQuestionAudio(q);
     // Fetch the next question's ayah meanwhile, so it starts at once.
@@ -630,9 +636,21 @@ function ask(i, resume = null) {
 
 // ---------- the question card and its answers ----------
 
-function ayahLine(no, a, { blank = null, hide = false } = {}) {
+function ayahLine(no, a, { blank = null, hide = false, part = null, past = false } = {}) {
   const [u] = ayahOf(no, a);
-  const p = arabic('p', '', 'hc-q-ayah');
+  const p = arabic('p', '', `hc-q-ayah${past ? ' past' : ''}`);
+  if (part) {
+    // A drill's part of a long ayah: the words before it, then its own as dots, '…' if more follow.
+    const w = words(u);
+    const [b, e] = part;
+    if (b) p.append(`${w.slice(0, b).join(' ')} `);
+    const dots = h('span', 'hc-hidden-ayah');
+    dots.append(...w.slice(b, e).map(() => h('i')));
+    p.append(dots);
+    if (e < w.length) p.append(' …');
+    else p.insertAdjacentHTML('beforeend', rosette(a));
+    return p;
+  }
   if (hide) {
     const dots = h('span', 'hc-hidden-ayah');
     dots.append(...words(u).map(() => h('i')));
@@ -681,10 +699,14 @@ function renderQuestion(q) {
   card.classList.remove('in');
   void card.offsetWidth;
   card.classList.add('in');
-  const parts = [h('p', 'hc-q-ask', q.ask)];
+  // The card holds an ayah (with its surah and number), or isn't there: the question itself is
+  // the teacher's, in the bubble.
+  const parts = [];
   if (q.show?.ayah) {
     const [no, a] = q.show.ayah;
-    parts.push(ayahLine(no, a, { blank: q.show.blank ?? null, hide: q.show.hide }));
+    // Sambung Surah: the ayat before it too, fainter, the surah as it has been put together.
+    for (let x = q.show.from ?? a; x < a; x++) parts.push(ayahLine(no, x, { past: true }));
+    parts.push(ayahLine(no, a, { blank: q.show.blank ?? null, hide: q.show.hide, part: q.show.part }));
     if (q.show.audio) {
       const lb = button('hc-listen', null, () => playQuestionAudio(q));
       lb.id = 'q-listen';
@@ -692,9 +714,11 @@ function renderQuestion(q) {
       parts.push(lb);
     }
   }
-  // Questions on meaning (tafsir) are worth more: say so on the card.
-  if (isMeaning(q)) parts.unshift(h('p', 'hc-q-worth', `Soalan maksud · ${marksOf(q)} markah`));
-  const where = whereOf(q);
+  // The hard questions are worth more: a small tag says so.
+  const worth = $('#qworth');
+  worth.hidden = weightOf(q) <= 1;
+  worth.textContent = `${isMeaning(q) ? 'Soalan maksud' : 'Soalan menaip'} · ${marksOf(q)} markah`;
+  const where = q.show?.ayah ? whereOf(q) : null;
   if (where) parts.unshift(whereLabel(where));
   card.replaceChildren(...parts);
   const box = $('#answers');
@@ -765,7 +789,9 @@ function choose(i) {
     playSound('wrong');
     appsWargaHaptic('notification', 'warning');
     teacher.gesture('shake');
-    bubbles.game.say(line(LINES.cubaLagi));
+    const again = line(LINES.cubaLagi);
+    sayAloud(again);
+    bubbles.game.say(`${again} ${q.ask}`);
     return;
   }
   for (const o of document.querySelectorAll('#answers .hc-opt')) {
@@ -929,15 +955,16 @@ function checkMatch(end = null) {
 }
 
 // Typing: Arabic (a word, or a whole ayah), a surah's name in Rumi, or a number.
-// Laid out as Arked Warga's other keyboards (Duga Kata, Teka Negara): the last row starts with
-// the wide action key in the game's colour (SEMAK, as Duga Kata's TEKA) and ends with Padam.
-// '+' is Semak, '<' Padam, '_' the space (Arabic only: Tulis Ayat types a whole ayah). Rumi has
-// the hyphen and the apostrophe of names like Al-Lail and Al-'Asr, and capitals of its own
-// (autoCap): a phone's keyboard isn't there to give them in AppsWarga.
+// Laid out as a phone's own: Padam at the end of the third row, and on Arabic a wide space in the
+// middle of the last. Semak is beside Langkau, under the work; the number pad keeps a SEMAK key
+// too ('+'), where a phone's has its enter. '<' is Padam, '_' the
+// space (Arabic only: Tulis Ayat types a whole ayah). Rumi has the hyphen and the apostrophe of
+// names like Al-Lail and Al-'Asr, and capitals of its own (autoCap): a phone's keyboard isn't
+// there to give them in AppsWarga.
 const KB = {
-  ar: ['ضصثقفغعهخحج', 'شسيبلاتنمكط', 'ئءؤرىةوزظدذ', '+أإآ_<'],
-  latin: ['qwertyuiop', "asdfghjkl'", '+zxcvbnm-<'],
-  digits: ['123', '456', '789', '+0<'],
+  ar: ['ضصثقفغعهخحج', 'شسيبلاتنمكط', 'ذءؤرىةوزظد<', 'ئأ_إآ'],
+  latin: ['qwertyuiop', "asdfghjkl'", 'zxcvbnm-<'],
+  digits: ['123', '456', '789', '+0<'], // '+': SEMAK, where a phone's number pad has its enter
 };
 let kbReady = false;
 
@@ -995,7 +1022,9 @@ function hideKeyboard() {
 
 function renderType(q, box) {
   const wrap = h('div', 'hc-type');
-  const input = h('input');
+  // A whole ayah wraps in a taller box; a word, a name or a number fits a line.
+  const input = h(q.judge === 'ayah' ? 'textarea' : 'input');
+  if (q.judge === 'ayah') input.rows = 1;
   input.id = 'answer';
   input.autocomplete = 'off';
   input.spellcheck = false;
@@ -1005,7 +1034,7 @@ function renderType(q, box) {
     input.classList.add('ar');
     input.lang = 'ar';
     input.dir = 'rtl';
-    input.placeholder = q.judge === 'ayah' ? 'Taip ayat' : 'Taip perkataan';
+    input.placeholder = q.judge === 'ayah' ? `Taip ayat ${q.ayah}` : 'Taip perkataan';
   } else if (q.script === 'digits') {
     input.inputMode = 'numeric';
     input.placeholder = 'Bilangan ayat';
@@ -1036,11 +1065,30 @@ function typeKey(k) {
   if (r?.phase !== 'answer') return;
   const input = $('#answer');
   if (!input) return;
-  if (k === 'go') return checkTyped();
+  if (k === 'go') {
+    goKeyAt = performance.now();
+    return checkTyped();
+  }
   if (k === 'back') input.value = input.value.slice(0, -1);
   else if (k === ' ') { if (input.value && !input.value.endsWith(' ')) input.value += ' '; }
   else input.value += r.questions[r.i]?.script === 'latin' ? autoCap(input.value, k.toLowerCase()) : k;
+  // A whole ayah: the box grows with it, and stays in sight above the keyboard.
+  if (input.tagName === 'TEXTAREA') {
+    input.style.height = 'auto';
+    input.style.height = `${input.scrollHeight + 4}px`;
+  }
+  input.scrollIntoView({ block: 'nearest' });
 }
+
+// The SEMAK key answers as the finger lifts; the keyboard goes, and the phone's click that follows
+// the tap lands on Seterusnya, now where the key was, skipping the answer's feedback. Swallow it.
+let goKeyAt = 0;
+document.addEventListener('click', (e) => {
+  if (!e.isTrusted || performance.now() - goKeyAt > 700 || !e.target.closest?.('#btn-next')) return;
+  goKeyAt = 0;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
 
 function checkTyped(end = null) {
   const r = round;
@@ -1060,7 +1108,7 @@ function checkTyped(end = null) {
     const st = align(exp, tokenize(value)).status;
     const right = st.filter((s) => s === 'ok').length;
     const shown = h('div', 'hc-typed-words');
-    words(ayahOf(q.surah, q.ayah)[0]).forEach((w, i) => shown.append(h('span', st[i] === 'ok' ? 'ok' : 'miss', w)));
+    words(ayahOf(q.surah, q.ayah)[0]).slice(...(q.part ?? [])).forEach((w, i) => shown.append(h('span', st[i] === 'ok' ? 'ok' : 'miss', w)));
     $('#answers').append(shown);
     return finishQuestion({ kind: 'share', right, total: exp.length, ...ended(end), at: input });
   }
@@ -1094,6 +1142,7 @@ function stopClock() {
   clockTimer = 0;
   if (round?.clock) round.clock.running = false;
   $('#clock').classList.add('stopped');
+  $('#game-hurry').hidden = true;
 }
 
 /** The page going out of sight or coming back: the clock counts on from now, not from before. */
@@ -1149,7 +1198,10 @@ function tickClock() {
     if (!r.clock.warned) {
       r.clock.warned = true;
       teacher.pose('think');
-      bubbles.game.say(line(LINES.cepat));
+      // A bubble of its own, under the question's: the question stays in sight to the end.
+      const hurry = $('#game-hurry');
+      hurry.textContent = line(LINES.cepat);
+      hurry.hidden = false;
     }
     if (whole !== r.clock.lastTick) {
       r.clock.lastTick = whole;
@@ -1220,7 +1272,7 @@ function finishQuestion(answer) {
   stopClock();
   const q = r.questions[r.i];
   // Away from the game during the question (leftQuestion): no time bonus.
-  const left = r.clock?.away ? 0 : r.clock?.left ?? 0;
+  const left = r.clock?.away || r.drill ? 0 : r.clock?.left ?? 0;
   const part = partFor(q, answer);
   r.streak = part >= 1 ? r.streak + 1 : 0;
   r.bestStreak = Math.max(r.bestStreak, r.streak);
@@ -1233,15 +1285,23 @@ function finishQuestion(answer) {
   renderCombo(part >= 1);
   if (points) floatPoints(answer.at, points > 0 ? `+${points}` : `−${-points}`, points < 0);
   // Show what was right on the card.
-  if (q.reveal?.ayah && (q.show?.hide || q.type === 'sambung' || q.type === 'dengar' || q.type === 'tulis')) {
+  if (q.reveal?.ayah && (q.show?.hide || q.show?.part || q.type === 'sambung' || q.type === 'sebelum' || q.type === 'dengar' || q.type === 'tulis')) {
     const [no, a] = q.reveal.ayah;
-    $('#qcard').append(ayahLine(no, a));
+    if (!$('#q-where')) $('#qcard').append(whereLabel({ no, ayah: a }));
+    const shown = $('#qcard .hc-q-ayah');
+    // Ayat Sebelum: the answer goes above the ayah shown, in the Mushaf's order.
+    if (q.type === 'sebelum' && shown) shown.before(ayahLine(no, a));
+    else $('#qcard').append(ayahLine(no, a));
   }
   if (q.reveal?.name) {
     $('#qcard').append(h('p', 'hc-q-ask', `Jawapan: Surah ${nameOf(q.reveal.name)}`));
     $('#q-where')?.replaceWith(whereLabel({ no: q.surah, ayah: q.show?.ayah?.[1] }));
   }
-  if (q.type === 'bilangan' && part < 1) $('#qcard').append(h('p', 'hc-q-ask', `Jawapan: ${q.answers[0]} ayat`));
+  if (q.type === 'bilangan') {
+    // The surah itself, its ayat numbered: the answer to see, rather than an empty screen.
+    $('#qcard').append(whereLabel({ no: q.surah }), h('p', 'hc-q-count', `${q.answers[0]} ayat`),
+      ...surahOf(q.surah).ayat.map((_, i) => ayahLine(q.surah, i + 1)));
+  }
   let said;
   if (answer.skip) {
     said = line(LINES.langkau, { n: Math.round(-SKIP_PART * marksOf(q)) });
@@ -1265,6 +1325,7 @@ function finishQuestion(answer) {
     teacher.gesture('shake');
   }
   teacher.pose('idle');
+  sayAloud(said);
   bubbles.game.say(said);
   if (r.daily) saveDaily();
   parkRound(); // the answer is kept: closing the app now, the round goes on from the next one
@@ -1306,6 +1367,7 @@ function resultOf(r, reason) {
     level: r.level,
     scope: r.scope,
     review: r.review,
+    drill: r.drill ?? null,
     x: r.x,
     playedToday: r.playedToday,
     points: r.points,
@@ -1466,6 +1528,7 @@ function resumeRound(s) {
   mountStage('game');
   $('#game-title').textContent = r.title;
   $('#qcard').replaceChildren();
+  $('#qworth').hidden = true;
   $('#answers').replaceChildren();
   setFoot(null);
   renderClock(1, null);
@@ -1593,6 +1656,10 @@ const REASON = {
 /** The result's word on the round's multiplier, if it had one. */
 function xNote(r) {
   if (!r.x || r.x === 1) return '';
+  if (r.drill) {
+    const why = [r.total > ROUND && `latihan ${r.total} soalan dikira setara ujian ${ROUND} soalan`, r.playedToday >= REPEAT_FULL && `kali ke-${r.playedToday + 1} hari ini untuk surah ini (separuh)`];
+    return `Mata ${Math.round(r.x * 100)}%: ${why.filter(Boolean).join('; ')}.`;
+  }
   // Said in full: "×1.25 (seluruh Juz)" alone left players wondering what it was.
   const pct = Math.round(Math.abs(r.x - 1) * 100);
   if (r.x > 1) return `Mata bonus ${pct}% ${r.daily || !r.scope?.length ? 'dari seluruh Juz \'Amma' : 'dari Ulang Kaji'}`;
@@ -1766,7 +1833,7 @@ function againFromResult() {
   const r = lastResult;
   if (!r) return go('');
   if (r.daily) return askRound({ scope: [], title: 'Juz \'Amma', level: settings().level });
-  askRound({ scope: r.scope ?? [], title: r.title, level: r.level, review: Boolean(r.review) });
+  askRound({ scope: r.scope ?? [], title: r.title, level: r.level, review: Boolean(r.review), drill: r.drill ?? null });
 }
 
 // ---------- leaderboard ----------
@@ -1864,13 +1931,6 @@ function init() {
   $('#set-voice').addEventListener('click', () => {
     if (!settings().sound) return toast('Hidupkan Bunyi dahulu.');
     saveSetting({ voice: !settings().voice });
-    renderSound();
-    appsWargaHaptic('selection');
-    unlockSound();
-  });
-  $('#set-ambience').addEventListener('click', () => {
-    if (!settings().sound) return toast('Hidupkan Bunyi dahulu.');
-    saveSetting({ ambience: !settings().ambience });
     renderSound();
     appsWargaHaptic('selection');
     unlockSound();
@@ -1987,10 +2047,7 @@ function init() {
   // begin; a touch also brings them back after AppsWarga was put away.
   // (iOS lets sound start only on a touch's end or a click, so those too.)
   for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) {
-    document.addEventListener(type, () => {
-      if (!document.hidden) holdAmbience('hidden', false);
-      unlockSound();
-    }, { capture: true, passive: true });
+    document.addEventListener(type, unlockSound, { capture: true, passive: true });
   }
   renderSound();
   window.addEventListener('online', () => document.body.dataset.screen === 'read' && reading && renderReadButton());
@@ -2000,7 +2057,6 @@ function init() {
   });
   // The phone's own dialogs or the app going to the background stop the oral test listening.
   document.addEventListener('visibilitychange', () => {
-    holdAmbience('hidden', document.hidden);
     resetClockBase();
     if (document.hidden) {
       leftQuestion();
@@ -2014,7 +2070,6 @@ function init() {
   });
   addEventListener('resize', drawMapPath);
   window.addEventListener('appswargaDeactivated', () => {
-    holdAmbience('hidden', true);
     resetClockBase();
     leftQuestion();
     pauseListening();

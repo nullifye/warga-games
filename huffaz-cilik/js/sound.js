@@ -2,17 +2,17 @@
 // Quran class. A light tap, a bell for a right answer, a gentle low note (never a buzzer) for a
 // wrong one, a soft tick in the last seconds, and a rising chime at the end. No music.
 //
-// Two more, as soft: the teacher's voice, a murmur of syllables while their words are typed out
-// (as a comic's speech bubble "speaks"), and the class's surroundings (Suasana): a breeze through
-// the surau's windows and a bird now and then, never music. Both stay away while the qari recites,
-// and the surroundings while the oral test listens or the page is out of sight.
+// The teacher's voice, as soft: a murmur of syllables while their words are typed out (as a
+// comic's speech bubble "speaks"), and a few words said aloud after an answer ("Syabas, kamu
+// betul!", "Cuba lagi, kamu boleh!"), from small files made once with an open Malay voice
+// (tools/huffaz-voice.py). Both stay away while the qari recites.
 let ctx = null;
 let muted = false;
 let quiet = false;
 
-export const setMuted = (m) => { muted = m; refreshAmbience(); };
+export const setMuted = (m) => { muted = m; };
 /** While the qari recites, the game makes no sound of its own. */
-export const setQuiet = (q) => { quiet = q; refreshAmbience(); };
+export const setQuiet = (q) => { quiet = q; };
 
 /** Creates or wakes the audio context; call from a tap or key press (browsers require one). */
 export function unlockSound() {
@@ -20,8 +20,8 @@ export function unlockSound() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC) ctx = new AC();
   }
-  if (ctx?.state === 'suspended') ctx.resume().then(refreshAmbience, () => {});
-  refreshAmbience();
+  if (ctx?.state === 'suspended') ctx.resume().catch(() => {});
+  if (ctx) WORDS.forEach(loadWords); // fetched ahead, so the first answer's words come at once
 }
 
 function tone(wave, notes, gain, length, delay = 0) {
@@ -98,155 +98,44 @@ export function voice(who = 'ustaz') {
   osc.stop(at + 0.1);
 }
 
-// ---------- the surroundings (Suasana) ----------
+// ---------- the teacher's words aloud ----------
 
-const AMBIENCE_LEVEL = 0.6; // of the sounds' own levels, which are already low
-let ambienceOn = false; // the player's setting
-const holds = new Set(); // why it is silent now: 'oral' (the mic listens), 'hidden'
-let ambience = null; // { master, sources, birdTimer, stopTimer }
+/** audio/guru/<word>.mp3, each named for the first word of the line it goes with (lines.js). */
+const WORDS = ['syabas', 'tahniah', 'jawapan', 'cuba', 'kamu', 'sikit'];
+/** One voice for both: slower and lower for the ustaz, faster and higher for the ustazah. */
+const WORDS_RATE = { ustaz: 0.92, ustazah: 1.18 };
+const buffers = new Map(); // word → Promise of its AudioBuffer (null if it can't be had)
+let saying = null; // { src, until }
 
-/** The player's Suasana switch. */
-export function setAmbience(on) {
-  ambienceOn = on;
-  refreshAmbience();
-}
-
-/** Silences the surroundings for a reason (`on`), or lets them back when no reason is left. */
-export function holdAmbience(reason, on) {
-  if (on) holds.add(reason);
-  else holds.delete(reason);
-  refreshAmbience();
-}
-
-/** Whether the surroundings are playing now (for the tests in the browser). */
-export const ambiencePlaying = () => Boolean(ambience && !ambience.stopTimer);
-
-function refreshAmbience() {
-  const want = ambienceOn && !muted && !quiet && !holds.size && ctx?.state === 'running';
-  if (want) startAmbience();
-  else stopAmbience();
-}
-
-/** Brown noise (soft, low, like air moving), a few seconds of it to loop. */
-function breezeBuffer() {
-  const len = ctx.sampleRate * 4;
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  let last = 0;
-  for (let i = 0; i < len; i++) {
-    last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
-    d[i] = last * 3.5;
+function loadWords(word) {
+  if (!buffers.has(word)) {
+    buffers.set(word, fetch(new URL(`../audio/guru/${word}.mp3`, import.meta.url))
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((data) => ctx.decodeAudioData(data))
+      .catch(() => {
+        buffers.delete(word); // offline for now: tried again next time
+        return null;
+      }));
   }
-  // Ease the loop's seam.
-  for (let i = 0; i < 2000; i++) {
-    const k = i / 2000;
-    d[len - 1 - i] = d[len - 1 - i] * k + d[i] * (1 - k);
-  }
-  return buf;
+  return buffers.get(word);
 }
 
-function startAmbience() {
-  if (ambience?.stopTimer) {
-    // Coming back while fading out: fade in again.
-    clearTimeout(ambience.stopTimer);
-    ambience.stopTimer = 0;
-    ambience.master.gain.cancelScheduledValues(ctx.currentTime);
-    ambience.master.gain.setTargetAtTime(AMBIENCE_LEVEL, ctx.currentTime, 0.6);
-    scheduleBird();
-    return;
-  }
-  if (ambience) return;
-  const at = ctx.currentTime;
-  const master = ctx.createGain();
-  master.gain.setValueAtTime(0, at);
-  master.gain.setTargetAtTime(AMBIENCE_LEVEL, at, 0.8); // a slow fade in
-  master.connect(ctx.destination);
-  // The breeze: low noise, rising and falling slowly.
-  const air = ctx.createBufferSource();
-  air.buffer = breezeBuffer();
-  air.loop = true;
-  const lp = ctx.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 520;
-  lp.Q.value = 0.4;
-  const airGain = ctx.createGain();
-  airGain.gain.value = 0.03;
-  const swell = ctx.createOscillator(); // a breath of wind every 12 s or so
-  swell.frequency.value = 0.08;
-  const swellDepth = ctx.createGain();
-  swellDepth.gain.value = 0.018;
-  swell.connect(swellDepth).connect(airGain.gain);
-  const sweep = ctx.createOscillator();
-  sweep.frequency.value = 0.05;
-  const sweepDepth = ctx.createGain();
-  sweepDepth.gain.value = 180;
-  sweep.connect(sweepDepth).connect(lp.frequency);
-  air.connect(lp).connect(airGain).connect(master);
-  for (const n of [air, swell, sweep]) n.start(at);
-  ambience = { master, sources: [air, swell, sweep], birdTimer: 0, stopTimer: 0 };
-  scheduleBird();
+/** The teacher says the opening words of `line` aloud, when it starts with one of WORDS. */
+export async function speak(line, who = 'ustaz') {
+  const word = line.match(/^\p{L}+/u)?.[0].toLowerCase();
+  if (!WORDS.includes(word) || muted || quiet || !ctx) return;
+  const buf = await loadWords(word);
+  if (!buf || muted || quiet || ctx.state !== 'running') return;
+  saying?.src.stop();
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = WORDS_RATE[who] ?? 1;
+  const g = ctx.createGain();
+  g.gain.value = 0.9;
+  src.connect(g).connect(ctx.destination);
+  src.start();
+  saying = { src, until: ctx.currentTime + buf.duration / src.playbackRate.value };
 }
 
-function scheduleBird() {
-  clearTimeout(ambience.birdTimer);
-  ambience.birdTimer = setTimeout(() => {
-    if (!ambience || ambience.stopTimer) return;
-    bird();
-    scheduleBird();
-  }, 5000 + Math.random() * 9000);
-}
-
-/** A small bird outside the window: two to five quick, quiet chirps, to one side or the other. */
-function bird() {
-  if (ctx.state !== 'running') return;
-  const out = ctx.createGain();
-  out.gain.value = 0.5 + Math.random() * 0.5; // near or further away
-  let dest = out;
-  if (ctx.createStereoPanner) {
-    const pan = ctx.createStereoPanner();
-    pan.pan.value = (Math.random() * 2 - 1) * 0.7;
-    out.connect(pan);
-    dest = pan;
-  }
-  dest.connect(ambience.master);
-  const f0 = 2600 + Math.random() * 1600;
-  const n = 2 + Math.floor(Math.random() * 4);
-  const up = Math.random() < 0.5;
-  let t = ctx.currentTime + 0.05;
-  for (let i = 0; i < n; i++) {
-    const len = 0.06 + Math.random() * 0.06;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    const f = f0 * (0.94 + Math.random() * 0.12);
-    osc.frequency.setValueAtTime(up ? f * 0.8 : f * 1.15, t);
-    osc.frequency.exponentialRampToValueAtTime(up ? f * 1.2 : f * 0.85, t + len);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.012, t + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    osc.connect(g).connect(out);
-    osc.start(t);
-    osc.stop(t + len + 0.02);
-    t += len + 0.05 + Math.random() * 0.1;
-  }
-}
-
-function stopAmbience() {
-  const a = ambience;
-  if (!a || a.stopTimer) return;
-  clearTimeout(a.birdTimer);
-  if (!ctx || ctx.state !== 'running') {
-    // Nothing would play the fade: end it now.
-    for (const n of a.sources) try { n.stop(); } catch { /* already stopped */ }
-    a.master.disconnect();
-    ambience = null;
-    return;
-  }
-  a.master.gain.cancelScheduledValues(ctx.currentTime);
-  a.master.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
-  a.stopTimer = setTimeout(() => {
-    for (const n of a.sources) try { n.stop(); } catch { /* already stopped */ }
-    a.master.disconnect();
-    if (ambience === a) ambience = null;
-  }, 1500);
-}
+/** Whether the teacher is saying words aloud now (the murmur waits). */
+export const speaking = () => Boolean(saying && ctx && ctx.currentTime < saying.until);
