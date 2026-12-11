@@ -58,7 +58,7 @@ modules import only from `shared/`, so a game on another host can copy the folde
 | `arked-link.js` | `?dari=arked`: the ‹ back-to-Arked button, and share links without it |
 | `profile.js` | The profile chip and dialog (shared `arked.profile`) |
 | `board.js` | Papan Markah, the same in every game: tabs, loading, empty and error states; always opens on Hari Ini |
-| `leaderboard.js` | `arked_record` / `arked_top` / `arked_campus_rank` and the board lists |
+| `leaderboard.js` | `arked_record` / `arked_top` / `arked_campus_rank` and the board lists; rounds kept until sent (`recordRound` rejects with code `queued` when one will go again by itself; `queueRound` + `flushRounds` + `onRound` for a game that follows them itself, as Hikayat Warga does) |
 | `rng.js` | Seeded PRNG, shuffle and Malaysia-time dates, for daily puzzles everyone shares |
 | `base.css` | Tokens, buttons, header, top bar, leaderboard, dialogs, dropdown, toast |
 | `select.js`, `profile-options.js`, `config.js`, `uuid.js`, `reload.js` | Dropdown, user types and campuses, Supabase settings, ids, fresh reload |
@@ -1691,8 +1691,9 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   (2,800 to 5,800); a family that reaches Generasi 6 about 44,000 in all.
 - The round's seconds are the time spent playing that life (taps on the game screen; a gap over
   a minute, or a hidden page, is left out). No profile yet: the memorial offers to set one and
-  sends then; a failed send has Cuba semula. A round not yet sent waits on the phone
-  (`hidup.unsent`, up to 20, oldest first, one every 11 s) until the hub has it. Each round has
+  sends then; a failed send has Cuba semula. A round not yet sent waits on the phone in the
+  shared queue, like every game's (`arked.rounds`, `shared/leaderboard.js`), until the hub has it;
+  rounds left in the old `hidup.unsent` move there on load. Each round has
   its own id (`p_round_id`), so one sent twice is recorded once, and the family's id
   (`p_chain_id`, `lineId`), so the hub checks its points against the whole family's play time:
   an heir who dies at the first tap still counts. A hub without that check refuses such a round;

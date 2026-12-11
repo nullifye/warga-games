@@ -18,7 +18,7 @@ this whole folder and imports it the same way.
 | Module | For |
 |---|---|
 | `board.js` | Papan Markah: the Hari Ini / Keseluruhan / Kampus tabs, loading, empty and error states; `createBoard({ game })`, then `board.open()` when the board screen shows |
-| `leaderboard.js`, `config.js` | `arked_record`, `arked_top`, `arked_campus_rank` over plain fetch; the board's list rows |
+| `leaderboard.js`, `config.js` | `arked_record`, `arked_top`, `arked_campus_rank` over plain fetch; the board's list rows. `recordRound` keeps each round on the phone (`arked.rounds`) under its own round id until the hub has it, and sends unsent ones again when a game opens, the connection returns or the page is shown. Every game uses it, Hikayat Warga too (`queueRound`, `onRound`, `roundStatus`) |
 | `arked-link.js` | `?dari=arked`: the back-to-hub button and going back |
 | `shared-store.js` | `arked.profile` and `arked.game.<id>`, kept in AppsWarga's storage |
 | `profile.js`, `profile-options.js`, `select.js`, `uuid.js` | the profile chip and form, user types and campuses |

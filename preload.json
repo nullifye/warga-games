@@ -70,8 +70,8 @@
       "shared/account.js",
       "shared/config.js",
       "shared/leaderboard.js",
-      "shared/board.js",
       "shared/rng.js",
+      "shared/board.js",
       "shared/reload.js"
     ],
     "duga-kata": [
@@ -609,8 +609,8 @@
       "shared/account.js",
       "shared/config.js",
       "shared/leaderboard.js",
-      "shared/board.js",
       "shared/rng.js",
+      "shared/board.js",
       "simulasi-hidup/js/sound.js"
     ],
     "guru-vokal": [
@@ -666,8 +666,8 @@
       "shared/account.js",
       "shared/config.js",
       "shared/leaderboard.js",
-      "shared/board.js",
       "shared/rng.js",
+      "shared/board.js",
       "shared/reload.js",
       "shared/icons.js"
     ],

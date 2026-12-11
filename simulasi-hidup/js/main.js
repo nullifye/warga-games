@@ -140,125 +140,92 @@ function tick() {
   lastTap = now;
 }
 
-/** A life that has just ended: its points, kept with it, and queued for the Papan Markah. */
+/** A life that has just ended: its points, kept with it, and kept for the Papan Markah. */
 function endIfDead() {
   if (!life || life.alive || life.score) return false;
   life.score = lifeScore(life);
-  // Sent with the family (`chain`): the hub checks the points against the family's play time,
+  // Sent with the family (`chainId`): the hub checks the points against the family's play time,
   // so an heir who dies at the first tap still counts; and with its own id, so it counts once.
-  const id = uuid();
-  queueRound({ id, points: life.score.total, seconds: playSeconds(life), date: todayKL(), at: Date.now(), chain: life.lineId });
+  const id = keepLifeRound(life, todayKL());
   life.submit = { status: 'new', id };
   save();
-  flushRounds();
+  sendRounds();
   return true;
 }
 
 // ---------- rounds not yet sent ----------
 
-// A round waits here until the hub has it: no profile yet, no connection, an error, or the page
-// closed mid-send. It goes on load, after a profile is set, and after each one sent, one every
-// ROUND_GAP (the hub takes one round a player and game each 10 s). Only a success takes it off.
-const UNSENT_KEY = 'hidup.unsent';
-const UNSENT_MAX = 20;
-const ROUND_GAP = 11_000;
+// Each life's round waits on the phone until the hub has it (shared/leaderboard.js, the same
+// queue as every game's): no profile yet, no connection, an error, or the page closed mid-send.
+// The shared queue sends it again by itself; this page follows it for the memorial's line.
+const OLD_UNSENT_KEY = 'hidup.unsent'; // this game's own queue, before the shared one
 const MAX_PER_SEC = 1000; // arked_games.max_points_per_sec for simulasi-hidup
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** A life's play time as the hub takes it: 1 s to a day. */
 const playSeconds = (s) => Math.min(86_400, Math.max(1, Math.round((s.playMs ?? 0) / 1000)));
-let flushing = false;
-let flushTimer = 0;
 
-function unsentRounds() {
-  try {
-    const q = JSON.parse(localStorage.getItem(UNSENT_KEY));
-    return Array.isArray(q) ? q.filter((r) => r && r.id && Number.isFinite(r.points)) : [];
-  } catch {
-    return [];
+/** Keeps life `s`'s round for the hub, under the player's profile once there is one; returns its id. */
+const keepLifeRound = (s, date, more = {}) => lb.queueRound({
+  game: GAME_ID, profile: loadProfile(), points: s.score.total, seconds: playSeconds(s), date,
+  chainId: s.lineId ?? null, capPerSec: MAX_PER_SEC, ...more,
+});
+
+/** Sends the waiting rounds (every game's), or says the Papan Markah isn't there. */
+function sendRounds() {
+  if (!lb.boardsConfigured()) {
+    if (life?.submit?.id && lb.roundStatus(life.submit.id)?.status === 'unsent') setSubmit('offline');
+    return;
   }
+  lb.flushRounds();
 }
 
-function keepUnsent(q) {
-  try {
-    localStorage.setItem(UNSENT_KEY, JSON.stringify(q.slice(-UNSENT_MAX)));
-  } catch { /* full or unavailable */ }
-}
-
-function queueRound(round) {
-  const q = unsentRounds();
-  if (!q.some((r) => r.id === round.id)) keepUnsent([...q, round]);
-}
-
-const dropRound = (id) => keepUnsent(unsentRounds().filter((r) => r.id !== id));
-
-/**
- * The status of round `id` on the memorial: on its own life, and on the life shown while its round
- * waits behind it (an older one that has no profile, no connection or an error holds up the rest).
- */
-function markRound(id, status, msg) {
-  const mine = life?.submit?.id === id;
-  const behind = !mine && life?.submit?.id && ['sending', 'profile', 'offline', 'error'].includes(status)
-    && unsentRounds().some((r) => r.id === life.submit.id);
-  if (!mine && !behind) return;
-  life.submit = { ...life.submit, status, ...(msg ? { msg } : { msg: undefined }) };
+function setSubmit(status, more = {}) {
+  life.submit = { ...life.submit, status, msg: undefined, ...more };
   save();
   renderSubmit();
 }
 
-/** The hub's date rule: a round's day may be yesterday, today or tomorrow; an older one counts today. */
-function roundDate(date) {
-  const day = (d) => Date.parse(`${d}T00:00:00Z`);
-  return date && Math.abs(day(date) - day(todayKL())) <= 86_400_000 ? date : null;
+/** The shared queue's word on a round, on the memorial of the life it belongs to. */
+function followRound(e) {
+  if (!life?.submit?.id || life.submit.id !== e.id) return;
+  const capped = e.capped != null ? { capped: e.capped } : {};
+  if (e.status === 'done' || e.status === 'dup') setSubmit('done', capped);
+  else if (e.status === 'sending') setSubmit('sending', capped);
+  else if (e.status === 'queued') setSubmit('error', { msg: e.message ?? '' });
+  else if (e.status === 'profile') setSubmit('profile');
+  else if (e.status === 'refused') setSubmit('refused', { msg: e.message ?? '' });
 }
 
-/** Sends the waiting rounds, oldest first, one at a time: never two at once, never one twice. */
-async function flushRounds() {
-  if (flushing) return;
-  flushing = true;
-  clearTimeout(flushTimer);
-  let again = false;
+/** What the shared queue already knows of the shown life's round (sent from another game's page, say). */
+function syncSubmit() {
+  const st = life?.submit?.id && lb.roundStatus(life.submit.id);
+  if (!st || st.status === 'unsent') return;
+  if (st.status === 'done') setSubmit('done', st.capped != null ? { capped: st.capped } : {});
+  else setSubmit('refused', { msg: st.message });
+}
+
+/** Rounds left in this game's own queue (before the shared one) move to the shared one. */
+function moveOldQueue() {
+  let q = null;
   try {
-    const round = unsentRounds()[0];
-    if (!round) return;
-    if (!lb.boardsConfigured()) return markRound(round.id, 'offline');
-    const profile = loadProfile();
-    if (!profile) return markRound(round.id, 'profile');
-    markRound(round.id, 'sending');
-    try {
-      await lb.recordRound({
-        game: GAME_ID, profile, points: round.points, seconds: round.seconds, date: roundDate(round.date),
-        roundId: UUID.test(round.id) ? round.id : null, chainId: round.chain ?? null,
+    q = JSON.parse(localStorage.getItem(OLD_UNSENT_KEY));
+  } catch { /* unreadable: nothing to move */ }
+  if (Array.isArray(q)) {
+    for (const r of q.filter((x) => x && x.id && Number.isFinite(x.points))) {
+      const id = lb.queueRound({
+        game: GAME_ID, profile: null, points: r.points, seconds: r.seconds, date: r.date ?? null,
+        roundId: UUID.test(r.id) ? r.id : null, chainId: r.chain ?? null, capPerSec: MAX_PER_SEC,
+        capped: Boolean(r.capped), at: r.at,
       });
-      dropRound(round.id);
-      markRound(round.id, 'done');
-      again = true;
-    } catch (err) {
-      if (err?.code === '54000') {
-        // Too soon after the last round: it waits its turn.
-        markRound(round.id, 'sending');
-        again = true;
-      } else if (err?.code === '22023' && /munasabah/i.test(err.message ?? '') && !round.capped
-        && round.points > round.seconds * MAX_PER_SEC) {
-        // Over its own seconds and refused (a hub without the family check, or a family's first
-        // rounds not on it): it goes once more with what its time allows, and the memorial says so.
-        const points = round.seconds * MAX_PER_SEC;
-        keepUnsent(unsentRounds().map((r) => (r.id === round.id ? { ...r, points, capped: true } : r)));
-        if (life?.submit?.id === round.id) life.submit = { ...life.submit, capped: points };
-        markRound(round.id, 'sending');
-        again = true;
-      } else if (err?.code === '22023' && !/profil/i.test(err.message ?? '')) {
-        // A round the hub will never take (its points or its day): sending it again can't help.
-        dropRound(round.id);
-        markRound(round.id, 'refused', err.message);
-        again = true;
-      } else {
-        markRound(round.id, 'error', err?.message ?? '');
+      if (life?.submit?.id === r.id && id !== r.id) {
+        life.submit = { ...life.submit, id };
+        save();
       }
     }
-  } finally {
-    flushing = false;
-    if (again && unsentRounds().length) flushTimer = setTimeout(flushRounds, ROUND_GAP);
   }
+  try {
+    localStorage.removeItem(OLD_UNSENT_KEY);
+  } catch { /* unavailable */ }
 }
 
 /**
@@ -267,9 +234,7 @@ async function flushRounds() {
  */
 function queueOldRound(s) {
   if (!s || s.alive || !s.score || s.score.old || s.submit?.id || s.submit?.status === 'done') return;
-  const id = uuid();
-  queueRound({ id, points: s.score.total, seconds: playSeconds(s), date: null, at: Date.now(), chain: s.lineId });
-  s.submit = { status: 'new', id };
+  s.submit = { status: 'new', id: keepLifeRound(s, null) };
   save();
 }
 
@@ -302,7 +267,7 @@ function submitHtml(s) {
     case 'profile': return `Tetapkan profil untuk masuk Papan Markah. Markah disimpan sehingga dihantar.${btn('data-profile', 'Tetapkan profil')}`;
     case 'offline': return 'Papan Markah tidak tersedia.';
     case 'refused': return `Papan Markah tidak menerima markah ini: ${escapeHtml((s.submit.msg ?? '').replace(/\.$/, ''))}.`;
-    case 'error': return `Gagal menghantar: ${escapeHtml((s.submit.msg ?? '').replace(/\.$/, ''))}. Markah disimpan.${btn('data-resend', 'Cuba semula')}`;
+    case 'error': return `Gagal menghantar: ${escapeHtml((s.submit.msg ?? '').replace(/\.$/, ''))}.${btn('data-resend', 'Cuba semula')}`;
     default: return '';
   }
 }
@@ -1180,9 +1145,12 @@ function init() {
   initFromArked();
   initAppsWarga();
   syncShared([gameKey(GAME_ID)]);
-  initProfile({ changed: () => flushRounds() });
+  initProfile({ changed: () => sendRounds() });
   life = load();
+  moveOldQueue();
   queueOldRound(life);
+  syncSubmit();
+  lb.onRound(followRound);
   renderSound();
   // Browsers let a page make sound only after a tap or key press.
   for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, unlockSound, true);
@@ -1267,8 +1235,8 @@ function init() {
     }
     if (e.target.closest('[data-new]')) openNewLife();
     if (e.target.closest('[data-board]')) go('papan');
-    if (e.target.closest('[data-resend]')) flushRounds();
-    if (e.target.closest('[data-profile]')) withProfile(flushRounds);
+    if (e.target.closest('[data-resend]')) sendRounds();
+    if (e.target.closest('[data-profile]')) withProfile(sendRounds);
   });
 
   if (new URLSearchParams(location.search).has('debug')) {
@@ -1277,10 +1245,9 @@ function init() {
 
   window.addEventListener('hashchange', route);
   route();
-  // Rounds not yet on the Papan Markah (no profile, no connection, the page closed mid-send):
-  // now, and again when the connection comes back.
-  flushRounds();
-  window.addEventListener('online', () => flushRounds());
+  // Rounds not yet on the Papan Markah (no profile, no connection, the page closed mid-send) go
+  // now; the shared queue sends them again when the connection comes back.
+  sendRounds();
   requestAnimationFrame(() => notifyAppReady());
 }
 
