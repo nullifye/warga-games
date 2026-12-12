@@ -1,6 +1,7 @@
 // Local server laid out like GitHub Pages: /warga-games/ is this repo and /arcade/ is the hub
 // (../arked), so a game's ‹ back to Arked works locally.
 //   node tools/dev-server.mjs [port]      then open http://localhost:8080/warga-games/ular/
+import { localDailyHandler } from '../ar-trivia/server/local-daily.mjs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -24,8 +25,11 @@ const TYPES = {
 };
 const port = Number(process.argv[2] || process.env.PORT || 8080);
 
+const daily = localDailyHandler();
 createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const dailyAPI = path.match(/^\/warga-games\/ar-trivia\/api\/(today|open|finish|top)$/);
+  if (dailyAPI) return daily(req, res, dailyAPI[1]);
   const [, site, ...rest] = path.split('/');
   const root = SITES[site];
   if (!root) {
