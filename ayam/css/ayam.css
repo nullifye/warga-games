@@ -1,0 +1,124 @@
+/* Ayam Seberang. Builds on ../shared/base.css and ../shared/puzzle-page.css (home, settings,
+   result, D-pad); this file adds the full-screen 3D stage, its status line and the pause card. */
+
+.ay-stats { grid-template-columns: repeat(3, 1fr); }
+.ay-res-record { color: var(--primary) !important; font-weight: 800; margin: 0 0 6px; }
+
+/* The road fills the screen under the bar; nothing scrolls. The page is a column at most 520px
+   wide (#app), but the game screen spans the whole window so a wide window doesn't slice the
+   scene off at the column's edges; the bar and status line stay in the column. */
+.screen-game {
+  position: relative;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  padding-left: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+}
+.screen-game .bar { width: 100%; max-width: 520px; margin: 0 auto; padding: 0 16px; }
+.screen-game .bar, .ay-status { position: relative; z-index: 2; }
+.screen-game .bar-title { font-variant-numeric: tabular-nums; }
+/* The score and status sit over the road, so they carry their own shadow to stay readable on light grass. */
+.screen-game .bar-title, .screen-game .bar-sub, .ay-status { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7), 0 0 8px rgba(0, 0, 0, 0.35); }
+.ay-status[data-warn='true'] { color: #ffd6d4; }
+.ay-status {
+  width: 100%;
+  max-width: 520px;
+  margin: 6px auto 0;
+  padding: 0 16px;
+  min-height: 1.5em;
+  text-align: center;
+  color: var(--ink-2);
+  font-weight: 700;
+  font-size: 0.92rem;
+  pointer-events: none;
+  background: none;
+}
+.ay-status[data-warn='true'] { color: #ffc2bd; animation: ay-pulse 0.5s ease-in-out infinite alternate; }
+@keyframes ay-pulse { to { transform: scale(1.06); } }
+
+.ay-stage { position: absolute; inset: 0; z-index: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ay-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+/* On-screen arrows over the road: the D-pad of Ular, at the bottom. */
+.ay-pad {
+  position: absolute;
+  left: 50%;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 2;
+  padding-bottom: 12px;
+  opacity: 0.92;
+}
+.ay-pad .dpad-btn { background: color-mix(in srgb, var(--key) 88%, transparent); }
+.screen-game.no-pad .ay-pad { display: none; }
+
+/* Rehat: over the frozen road. */
+.ay-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(8, 20, 30, 0.45);
+  backdrop-filter: blur(2px);
+}
+.ay-overlay[hidden] { display: none; }
+.ay-overlay-card {
+  width: min(100%, 320px);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 22px;
+  padding: 20px 18px 18px;
+  text-align: center;
+  box-shadow: var(--shadow);
+  display: grid;
+  gap: 8px;
+}
+.ay-overlay-title { margin: 0; font-weight: 800; font-size: 1.4rem; }
+.ay-overlay-text { margin: 0 0 6px; color: var(--ink-2); font-size: 0.9rem; }
+
+/* ---------- level ---------- */
+.ay-level-row { padding: 12px 14px; display: grid; gap: 10px; border-bottom: 1px solid var(--track); }
+.ay-levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--track); }
+.ay-levels button { border: 0; border-radius: 10px; min-height: 40px; padding: 6px 2px; background: none; color: var(--ink-2); font-weight: 600; font-size: 0.85rem; transition: background 0.2s, color 0.2s; }
+.ay-levels button[aria-pressed='true'] { background: var(--key); color: var(--primary); box-shadow: var(--shadow); }
+
+/* ---------- stages (Peringkat 1-10) ---------- */
+.ay-stages { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); margin: 0 0 12px; overflow: hidden; }
+.ay-stages .ay-levels { grid-template-columns: repeat(2, 1fr); }
+.ay-stages .ay-level-row { border-bottom: 0; }
+.ay-stages #stage-box[hidden] { display: none; }
+.ay-stage-grid { list-style: none; margin: 0; padding: 0 14px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.ay-stage-grid button { width: 100%; aspect-ratio: 1; border: 2px solid var(--track); border-radius: 14px; background: var(--key); color: var(--ink); font-weight: 800; font-size: 1.1rem; display: grid; place-content: center; line-height: 1.1; }
+.ay-stage-grid button small { font-size: 0.62rem; font-weight: 700; color: var(--ink-2); }
+.ay-stage-grid button[aria-pressed='true'] { border-color: var(--primary); color: var(--primary); box-shadow: var(--shadow); }
+.ay-stage-grid button:disabled { opacity: 0.45; }
+.ay-stage-grid button[data-done='true'] small { color: #2e9d57; }
+.ay-stage-info { margin: 0; padding: 10px 14px 14px; color: var(--ink-2); font-size: 0.85rem; min-height: 3.2em; }
+.ay-stage-info b { color: var(--ink); }
+
+/* ---------- daily missions ---------- */
+.ay-quests { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 14px 10px; margin: 0 0 12px; }
+.ay-quests-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ay-quests-head h2 { margin: 0; font-size: 1rem; }
+.ay-quests-head small { color: var(--ink-2); font-weight: 700; }
+.ay-quest-list { list-style: none; margin: 8px 0 6px; padding: 0; display: grid; gap: 10px; }
+.ay-quest { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; font-size: 0.86rem; }
+.ay-quest span { font-weight: 600; }
+.ay-quest b { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 0.78rem; }
+.ay-quest progress { grid-column: 1 / -1; width: 100%; height: 7px; border: 0; border-radius: 999px; overflow: hidden; background: var(--track); accent-color: var(--primary); }
+.ay-quest progress::-webkit-progress-bar { background: var(--track); }
+.ay-quest progress::-webkit-progress-value { background: var(--primary); border-radius: 999px; }
+.ay-quest progress::-moz-progress-bar { background: var(--primary); }
+.ay-quest[data-done='true'] span { text-decoration: line-through; color: var(--ink-2); }
+.ay-quest[data-done='true'] b { color: var(--primary); }
+.ay-quests-note { display: block; color: var(--ink-2); font-size: 0.72rem; }
+.ay-res-quests { list-style: none; margin: 0 0 8px; padding: 0; color: var(--primary); font-weight: 700; }
+.ay-res-quests[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) { .ay-status[data-warn='true'] { animation: none; } }

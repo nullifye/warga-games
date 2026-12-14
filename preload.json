@@ -697,6 +697,33 @@
       "shared/leaderboard.js",
       "shared/board.js",
       "shared/reload.js"
+    ],
+    "ayam": [
+      "ayam/",
+      "shared/base.css",
+      "shared/puzzle-page.css",
+      "ayam/css/ayam.css",
+      "shared/theme-boot.js",
+      "ayam/js/main.js",
+      "ayam/js/rules.js",
+      "shared/rng.js",
+      "ayam/js/quests.js",
+      "ayam/js/themes.js",
+      "ayam/js/stages.js",
+      "ayam/js/sound.js",
+      "shared/appswarga.js",
+      "shared/touch-buttons.js",
+      "shared/arked-link.js",
+      "shared/profile.js",
+      "shared/shared-store.js",
+      "shared/profile-options.js",
+      "shared/select.js",
+      "shared/uuid.js",
+      "shared/account.js",
+      "shared/config.js",
+      "shared/leaderboard.js",
+      "shared/board.js",
+      "shared/reload.js"
     ]
   }
 }
