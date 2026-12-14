@@ -31,6 +31,7 @@ AppsWarga app (hub repo: `nullifye/arcade`). Static site on GitHub Pages, no bui
 | Syif NOC (a network engineer's shift: subnet, firewall, IOS config, cabling and diagnosis tickets) | [`syif-noc/`](syif-noc/) | https://nullifye.github.io/warga-games/syif-noc/ |
 | Guru Vokal (fly a bird with your voice: 15 levels, 5 stages) | [`guru-vokal/`](guru-vokal/) | https://nullifye.github.io/warga-games/guru-vokal/ |
 | Cantum (puzzle platformer: join torn map pieces, walk to the lecture hall) | [`cantum/`](cantum/) | https://nullifye.github.io/warga-games/cantum/ |
+| Ayam Seberang (3D cross-the-road: traffic, trains and logs on an endless campus road) | [`ayam/`](ayam/) | https://nullifye.github.io/warga-games/ayam/ |
 
 The site root redirects to the hub. Each game shows its version at the bottom of its home
 screen (tap it for a fresh reload); bump it when the game changes.
@@ -141,6 +142,7 @@ The hub's `supabase/arked.sql` explains each limit; keep it in step with any sco
 | Syif NOC | 2,400 | 150 |
 | Guru Vokal | 1,600 | 30 |
 | Cantum | 20,000 | 500 |
+| Ayam Seberang | 8,000 | 50 |
 
 ## Teka Kata
 
@@ -1972,3 +1974,51 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   (levels 1 and 2 in under 5 s): **500**.
 - Rules in `cantum/js/puzzle.js`, drawing in `scene.js`. `?tahap=N` on localhost starts at
   level N (not recorded).
+
+## Ayam Seberang
+
+- Endless 3D road (Three.js, blocky like a toy diorama): hop a chicken forward over grass with
+  trees, roads (motorbikes, cars, vans, buses), rails (a train after a flashing-light warning)
+  and rivers (ride a log, which carries you, or stand on a lotus leaf, which doesn't; water or the
+  edge of the screen ends the round). Swipe or tap (a tap is straight ahead), arrow keys / WASD,
+  or the on-screen arrows (**Butang arah**). **Hold** the road (or Space) and let go: a charged
+  hop of two cells, over a tree or a gap, a little slower (0.2 s against 0.12 s).
+- The road is made from a random seed per round, row by row (`ayam/js/rules.js`); each row is a
+  function of (seed, row) and everything moving is a function of the game clock, so collisions
+  and the picture share one source. The clock starts at the first hop. Traffic speeds up to 1.4× by row 400; the chicken's hitbox is small (0.2 of a column each side). Never more than three roads in a row; water and rail always have ground either
+  side; every run of grass has a column free of trees and trees stand 3 columns apart, so
+  nothing walls you in. Lotus-leaf rivers (after row 30) follow a wandering path three leaves
+  wide, plus decoy leaves (tested: the path is always connected). You can't go more than 4 rows
+  behind your furthest.
+- **Tahap**: Mudah (gaps 1.8× wider, traffic at 0.6× speed, points halved), Biasa (default: gaps
+  1.3×, traffic 0.85×), Susah (gaps 1×, traffic 1.1×).
+- **Peringkat 1–10** (`js/stages.js`, the default mode; **Bebas** is the endless road above): ten
+  short runs, each a world of its own (Taman Kampus, Pagi Berkabus, Pantai Pasir, Petang Santai,
+  Hujan Lebat, Kolam Teratai, Bandar Malam, Padang Salji, Landasan Maut, Gunung Berapi), 35 rows
+  growing to 125, ending on a chequered line. Each stage has its own gap and speed (traffic
+  closer and faster every stage: gap 2.1 → 1.22, speed 0.5 → 1.03), its own mix of road, river,
+  rail and grass (stage 1 is roads only; rails from 4; lotus-leaf ponds at 6) and its own colours
+  (sky, ground, water, foliage: snow, sand, ash). Finishing a stage opens the next; progress and
+  best times are kept on the device (`ayam.stages`). Stages are not on the board (no points sent);
+  the endless road still is.
+- **Traffic**: each gap is its own length (never under 4.5 cells), and lanes come in three kinds:
+  slow and heavy (buses, vans, bunched), ordinary cars, and fast and sparse (motorbikes).
+- **Feel**: a press made during a hop is queued for 0.25 s instead of dropped, a held arrow key
+  keeps hopping, the camera is close and the chicken sits low so more road shows ahead. The road is the same at every level; only the traffic differs.
+  Because Mudah is halved and no level scores more than Biasa, the board's limits hold.
+- Standing still for 7 seconds shows the eagle's shadow; at 11 the **helang** takes you.
+- Score: 1 a new row, 3 a coin (once each). **Sprint**: new rows each within 0.7 s of the last;
+  from the fifth in a row each pays 2. A round ends at row 1,500, so at most 8,000 points
+  (1,500 × (2 + 3)), and no hop pays over 5 (0.12 s) or 7 (a charged one, 0.2 s): 42 a second at
+  most, limit 50.
+- **Worlds** (`js/themes.js`): every 80 rows the light changes, Siang → Petang → Malam → Hujan,
+  then round again, blending over the last 10 rows (sky, light, ground, water; rain at Hujan,
+  glowing headlights). Looks only.
+- **Misi Hari Ini** (`js/quests.js`): three missions a day, the same for everyone (made from the
+  date): reach a row, collect syiling, land on logs and leaves, cross rails, sprint, play rounds.
+  Progress and the syiling they pay are kept on the device; nothing touches the board's points.
+- Rules in `ayam/js/rules.js`, the 3D in `scene.js` (needs no screen to build: tested), sounds
+  in `sound.js` (synthesised). Tests include a careful bot that has to cross roads from several
+  seeds.
+- Hub (`nullifye/arcade`): add `ayam` to `arked_games` with `max_points` 8000 and
+  `max_points_per_sec` 50, and to `js/games.js` with an `icons/ayam.svg`.
