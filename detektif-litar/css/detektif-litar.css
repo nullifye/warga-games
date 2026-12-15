@@ -1,0 +1,160 @@
+/* Detektif Litar. Builds on ../shared/base.css and ../shared/puzzle-page.css (home, settings,
+   result), so it looks like the other games; this file adds the home cards and level picker, the
+   plan of the office (dark rooms that light up), the suspects' cards, the notebook, and the four
+   puzzles. The puzzles sit on a night-blue board of their own (--dl-*), whatever the theme. */
+
+body {
+  --dl-bg: #0f172a; --dl-cell: #162036; --dl-wire: #475569; --dl-live: #facc15; --dl-ink: #e2e8f0; --dl-dim: #94a3b8;
+  --dl-paper: #fdf6e3; --dl-paper-ink: #3b2f1e;
+}
+
+/* ---------- home ---------- */
+.dl-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.dl-card-home { background: var(--surface); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dl-card-daily { background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 30%, var(--surface)), var(--surface) 60%); }
+.dl-card-free { background: linear-gradient(160deg, color-mix(in srgb, var(--primary) 14%, var(--surface)), var(--surface) 60%); }
+.dl-card-top { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.dl-card-date { font-size: 0.8rem; color: var(--ink-2, var(--muted)); font-weight: 600; }
+.dl-card-text { margin: 0; font-size: 0.85rem; color: var(--ink-2, var(--muted)); flex: 1; line-height: 1.4; }
+.puzzle-settings { margin-bottom: 14px; }
+.dl-pick-row { padding: 12px 14px; display: grid; gap: 10px; border-bottom: 1px solid var(--track); }
+.dl-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--track); }
+.dl-pick button { border: 0; border-radius: 10px; min-height: 40px; padding: 6px 2px; background: none; color: var(--muted); font-weight: 600; font-size: 0.82rem; }
+.dl-pick button[aria-pressed='true'] { background: var(--key); color: var(--primary); box-shadow: var(--shadow); }
+.dl-stats { grid-template-columns: repeat(3, 1fr); }
+
+/* ---------- the plan ---------- */
+#dl-plan { display: flex; flex-direction: column; gap: 10px; }
+#dl-plan[hidden] { display: none; }
+.screen-game { gap: 10px; padding-bottom: 24px; }
+.dl-case { margin: 0; background: var(--surface); border-left: 5px solid var(--gold); border-radius: 12px; padding: 10px 12px; font-size: 0.88rem; line-height: 1.45; box-shadow: var(--shadow); }
+.dl-feed { margin: 0; font-size: 0.76rem; color: var(--muted); text-align: center; }
+.dl-plan { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dl-room {
+  position: relative; min-height: 92px; border-radius: 14px; border: 2px solid #1e293b; background: var(--dl-bg); color: var(--dl-ink);
+  padding: 10px; text-align: left; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px;
+  transition: background 0.5s, border-color 0.5s, box-shadow 0.5s;
+}
+.dl-room b { font-size: 0.92rem; padding-right: 26px; }
+.dl-room small { color: var(--dl-dim); font-size: 0.74rem; }
+.dl-room-ico { position: absolute; top: 8px; right: 9px; font-size: 1.3rem; line-height: 1; }
+.dl-room.locked { opacity: 0.5; }
+.dl-room.locked .dl-room-ico { color: var(--dl-dim); }
+.dl-room.ready { border-color: color-mix(in srgb, var(--dl-live) 50%, transparent); animation: dl-glow 1.6s ease-in-out infinite; }
+.dl-room.lit { background: radial-gradient(circle at 50% 15%, #fde68a66, #1e293b 75%); border-color: var(--dl-live); box-shadow: 0 0 18px #facc1533; }
+.dl-safe { grid-column: 1 / -1; min-height: 64px; border-style: dashed; }
+.dl-safe:disabled { opacity: 0.55; }
+.dl-safe.open { border-style: solid; border-color: #4ade80; background: radial-gradient(circle at 50% 15%, #4ade8033, var(--dl-bg) 75%); opacity: 1; }
+.dl-opt { font-weight: 500; font-size: 0.74rem; color: var(--dl-dim); }
+@keyframes dl-glow { 50% { box-shadow: 0 0 14px #facc1555; } }
+@media (prefers-reduced-motion: reduce) { .dl-room.ready { animation: none; box-shadow: 0 0 10px #facc1544; } }
+
+.dl-sus { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dl-card {
+  position: relative; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 4px;
+  display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 0.74rem; line-height: 1.35; min-width: 0; box-shadow: var(--shadow);
+}
+.dl-card b { font-size: 0.82rem; }
+.dl-card small { color: var(--muted); }
+.dl-card i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 3px; border: 1px solid #94a3b8; }
+.dl-face { width: 52px; height: 52px; border-radius: 50%; background: color-mix(in srgb, var(--primary) 12%, var(--surface)); }
+.dl-card.out { opacity: 0.4; }
+.dl-card.out::after { content: '✗'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 3rem; color: var(--bad); font-weight: 800; }
+.dl-card[aria-pressed='true'][data-acc] { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 40%, transparent); opacity: 1; }
+.dl-card[aria-pressed='true'][data-acc]::after { content: none; }
+.dl-hint { margin: -4px 0 0; font-size: 0.76rem; color: var(--muted); text-align: center; }
+.dl-notes { margin: 0; background: var(--dl-paper); color: var(--dl-paper-ink); border-radius: 12px; padding: 10px 12px 10px 30px; font-size: 0.86rem; line-height: 1.5; }
+.dl-notes li + li { margin-top: 4px; }
+.dl-notes:empty { padding-left: 12px; }
+.dl-notes:empty::before { content: 'Buku nota kosong. Hidupkan bilik untuk dapat petunjuk.'; color: #9a8a6a; }
+
+/* ---------- a room's puzzle ---------- */
+.dl-panel { display: flex; flex-direction: column; gap: 10px; }
+.dl-panel.lit .dl-puzzle { animation: dl-flash 0.9s ease-out; }
+@keyframes dl-flash { 20% { box-shadow: 0 0 0 4px var(--dl-live), 0 0 40px var(--dl-live); } }
+.dl-title { margin: 0; font-size: 1.08rem; display: flex; align-items: center; gap: 6px; }
+.dl-sub { margin: 0; color: var(--muted); font-size: 0.86rem; line-height: 1.45; }
+.dl-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.82rem; margin: 0; }
+.dl-puzzle { border-radius: 14px; }
+.dl-clue { background: var(--dl-paper); color: var(--dl-paper-ink); border-radius: 12px; padding: 12px; line-height: 1.5; font-size: 0.9rem; }
+.dl-note { min-height: 1.3em; margin: 0; text-align: center; font-size: 0.86rem; color: var(--muted); }
+.dl-panel .btn-wide { width: 100%; }
+.ok { color: #4ade80; }
+.bad { color: #f87171; }
+.dim { color: var(--dl-dim); }
+
+/* tiles */
+.dl-tiles { display: grid; gap: 3px; background: var(--dl-bg); border-radius: 14px; padding: 6px 6px 6px 14px; touch-action: manipulation; }
+.dl-tile { aspect-ratio: 1; border: 0; background: var(--dl-cell); border-radius: 6px; padding: 0; position: relative; }
+.dl-tile svg { width: 100%; height: 100%; display: block; transition: transform 0.18s ease-out; }
+.dl-tile line { stroke: var(--dl-wire); stroke-width: 16; stroke-linecap: round; }
+.dl-tile circle { fill: var(--dl-wire); }
+.dl-tile.on { background: #2a2410; }
+.dl-tile.on line { stroke: var(--dl-live); }
+.dl-tile.on circle { fill: var(--dl-live); }
+.dl-tile.src::before { content: ''; position: absolute; left: -11px; top: 50%; width: 9px; height: 16px; margin-top: -8px; border-radius: 3px; background: var(--dl-live); box-shadow: 0 0 8px var(--dl-live); }
+
+/* logic */
+.dl-logic { width: 100%; height: auto; background: var(--dl-bg); border-radius: 14px; display: block; }
+.dl-logic .gate { cursor: pointer; }
+.dl-logic .gate rect { fill: #1e293b; stroke: #a78bfa; stroke-width: 2; }
+.dl-logic .gate:focus-visible rect { stroke: var(--dl-live); stroke-width: 3; }
+.dl-logic .gate text { fill: #e9d5ff; font-weight: 800; font-size: 13px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.dl-logic .w0 { stroke: var(--dl-wire); stroke-width: 3; }
+.dl-logic .w1 { stroke: var(--dl-live); stroke-width: 3; }
+.dl-logic .lbl { fill: #cbd5e1; font-size: 13px; font-weight: 700; dominant-baseline: central; }
+.dl-logic .lbl.small { font-size: 11px; }
+.dl-logic .bulb { fill: #334155; stroke: var(--dl-dim); }
+.dl-logic .bulb.on { fill: var(--dl-live); }
+.dl-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.86rem; text-align: center; }
+.dl-table td, .dl-table th { padding: 7px 3px; border-bottom: 1px solid var(--line); }
+.dl-table th { color: var(--muted); font-weight: 600; font-size: 0.76rem; }
+.dl-table tr[data-row] { cursor: pointer; }
+.dl-table tr.sel { background: color-mix(in srgb, var(--primary) 14%, transparent); }
+
+/* switchboard */
+.dl-board { position: relative; background: #2a1d12; border-radius: 14px; padding: 10px; box-shadow: inset 0 0 0 4px #4a3220; }
+.dl-board svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; opacity: 0.9; }
+.dl-board path { fill: none; stroke-width: 5; stroke-linecap: round; }
+.dl-cols { display: flex; justify-content: space-between; gap: 36px; }
+.dl-col { display: grid; gap: 10px; flex: 1; }
+.dl-jack { display: flex; align-items: center; gap: 8px; padding: 10px 8px; border-radius: 10px; border: 2px solid #6b4a32; background: #3b2a1c; color: #f5e6d3; font-size: 0.82rem; font-weight: 700; text-align: left; }
+.dl-col.right .dl-jack { flex-direction: row-reverse; text-align: right; }
+.dl-jack .hole { width: 14px; height: 14px; border-radius: 50%; background: #0b0705; border: 2px solid #a07850; flex: none; }
+.dl-jack.sel { border-color: var(--dl-live); }
+.dl-jack.used .hole { background: var(--c); }
+.dl-rules { list-style: none; padding: 0; margin: 0; display: grid; gap: 5px; font-size: 0.86rem; }
+.dl-rules li { background: var(--surface); border-radius: 9px; padding: 7px 10px; display: flex; justify-content: space-between; gap: 8px; box-shadow: var(--shadow); }
+
+/* repair */
+.dl-chain { display: flex; flex-direction: column; background: var(--dl-bg); color: var(--dl-ink); border-radius: 14px; padding: 10px; }
+.dl-cap { padding: 6px 10px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+.dl-pt { display: flex; align-items: center; gap: 10px; padding: 2px 0 2px 14px; }
+.dl-pt button { border: 2px dashed var(--dl-wire); background: #131b2e; color: var(--dl-ink); border-radius: 999px; padding: 5px 11px; font-size: 0.78rem; font-weight: 700; }
+.dl-pt .v { font-weight: 800; font-family: ui-monospace, monospace; }
+.dl-pt .v.hi { color: var(--dl-live); }
+.dl-pt .v.lo { color: var(--dl-dim); }
+.dl-comp { display: flex; padding: 6px 10px; margin-left: 28px; border-left: 4px solid var(--dl-wire); }
+.dl-comp.live { border-left-color: var(--dl-live); }
+.dl-comp button { flex: 1; text-align: left; padding: 8px 10px; border-radius: 10px; border: 2px solid #334155; background: #1e293b; color: var(--dl-ink); font-weight: 700; font-size: 0.84rem; }
+.dl-comp button.good { border-color: #4ade8088; color: #86efac; }
+.dl-chain .dl-note { color: var(--dl-dim); }
+
+/* safe */
+.dl-dials { display: flex; justify-content: center; gap: 12px; }
+.dl-dial { width: 70px; height: 86px; border-radius: 14px; border: 3px solid var(--line); background: var(--dl-bg); color: var(--dl-live); font-size: 2.2rem; font-weight: 800; font-family: ui-monospace, monospace; }
+
+/* ---------- result ---------- */
+.dl-res-level { margin: 0; color: var(--muted); font-size: 0.86rem; }
+.dl-res-parts { display: grid; gap: 4px; margin: 0 auto 10px; width: 100%; max-width: 260px; }
+.dl-res-parts:empty { display: none; }
+.dl-res-parts div { display: flex; justify-content: space-between; font-size: 0.88rem; }
+.dl-res-parts dt { color: var(--muted); }
+.dl-res-parts dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dl-review { width: 100%; text-align: left; background: var(--surface); border-radius: 12px; padding: 10px 12px; box-shadow: var(--shadow); }
+.dl-review summary { font-weight: 700; cursor: pointer; }
+.dl-review-list { margin: 8px 0 0; padding-left: 20px; font-size: 0.85rem; line-height: 1.45; }
+.dl-review-list li + li { margin-top: 6px; }
+.dl-review-list li.dark { color: var(--muted); }
+.dl-review-list em { font-style: normal; font-weight: 700; color: var(--primary); }
+.dl-res-code { margin: 8px 0 0; font-size: 0.85rem; color: var(--muted); }
