@@ -31,6 +31,7 @@ AppsWarga app (hub repo: `nullifye/arcade`). Static site on GitHub Pages, no bui
 | Syif NOC (a network engineer's shift: subnet, firewall, IOS config, cabling and diagnosis tickets) | [`syif-noc/`](syif-noc/) | https://nullifye.github.io/warga-games/syif-noc/ |
 | Guru Vokal (fly a bird with your voice: 15 levels, 5 stages) | [`guru-vokal/`](guru-vokal/) | https://nullifye.github.io/warga-games/guru-vokal/ |
 | Cantum (puzzle platformer: join torn map pieces, walk to the lecture hall) | [`cantum/`](cantum/) | https://nullifye.github.io/warga-games/cantum/ |
+| Detektif Litar (a blackout whodunit: light four rooms with circuit puzzles, gather clues, accuse) | [`detektif-litar/`](detektif-litar/) | https://nullifye.github.io/warga-games/detektif-litar/ |
 
 The site root redirects to the hub. Each game shows its version at the bottom of its home
 screen (tap it for a fresh reload); bump it when the game changes.
@@ -141,6 +142,7 @@ The hub's `supabase/arked.sql` explains each limit; keep it in step with any sco
 | Syif NOC | 2,400 | 150 |
 | Guru Vokal | 1,600 | 30 |
 | Cantum | 20,000 | 500 |
+| Detektif Litar | 410 | 205 |
 
 ## Teka Kata
 
@@ -1972,3 +1974,33 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   (levels 1 and 2 in under 5 s): **500**.
 - Rules in `cantum/js/puzzle.js`, drawing in `scene.js`. `?tahap=N` on localhost starts at
   level N (not recorded).
+
+## Detektif Litar
+
+- A blackout whodunit. The office goes dark and something is taken from the CEO's room; three
+  suspects (each drawn in their own jacket colour, with their shoes and favourite drink on their
+  card) are still inside. Power flows through four dark rooms in a seeded order, and each is a
+  circuit puzzle: **jubin wayar** (rotate tiles until power from the source reaches every tile),
+  **get logik** (pick the three gates of a lock so it reads right on every row of its table),
+  **papan suis** (patch each extension to a line so every rule on the operator's note holds) and
+  **juruteknik** (probe test points along a series circuit, then replace the open part).
+- Each lit room gives one clue that rules out one innocent. The clues are balanced: each innocent
+  is ruled out by exactly two, and the first two rooms rule out the same one, so the case can't be
+  settled before the third room. Tapping a suspect's card crosses them out (the player's own note).
+- An optional safe: a three-digit code, each digit one of the culprit's details (jacket, drink,
+  shoes) read through the legend on its sticker (jaket merah 1, biru 2, hijau 3, hitam 4; and so
+  on); three tries. (A count of the suspects sharing a detail would always be 2: the balanced
+  clues leave exactly one innocent matching the culprit on each.)
+- One accusation ends the case. Points, for a right one only: the level's base (Mudah 100,
+  Sederhana 150, Susah 200); +25% of base for each room still dark (accusing early is a gamble);
+  +30% for the safe; −1% of base for each action past the rooms' par (40% at most); never under
+  40% of base. Wrong: 0. The most is Susah, accused after one room with the safe open: 410. A
+  verdict can't come within 2 s of the case opening, so at most 205 a second (`MAX_POINTS`,
+  `MAX_PER_SECOND` in `js/rules.js`, checked by the tests; the hub allows 410 and 205).
+- Cabaran Harian: one Sederhana case, the same for everyone that day, opened on the board at the
+  first look (`openDaily`). Leaving or closing before an accusation counts it as 0.
+- Rules in `detektif-litar/js/rules.js`, the case in `case.js`, the puzzles in `puzzles.js`, all
+  pure and unit-tested (`detektif-litar/tests/`: each puzzle solvable at par and unsolved at the
+  start, the logic and switchboard puzzles with exactly one answer, the halving search on the
+  repair circuit within par, and each case's clues read back from their own text). Synthesised
+  sounds (`js/sound.js`).
