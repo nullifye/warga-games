@@ -31,6 +31,7 @@ AppsWarga app (hub repo: `nullifye/arcade`). Static site on GitHub Pages, no bui
 | Syif NOC (a network engineer's shift: subnet, firewall, IOS config, cabling and diagnosis tickets) | [`syif-noc/`](syif-noc/) | https://nullifye.github.io/warga-games/syif-noc/ |
 | Guru Vokal (fly a bird with your voice: 15 levels, 5 stages) | [`guru-vokal/`](guru-vokal/) | https://nullifye.github.io/warga-games/guru-vokal/ |
 | Cantum (puzzle platformer: join torn map pieces, walk to the lecture hall) | [`cantum/`](cantum/) | https://nullifye.github.io/warga-games/cantum/ |
+| Dam Haji (kampung draughts in 3D on 12×12, 10×10 or 8×8, against the AI or a friend) | [`dam-haji/`](dam-haji/) | https://nullifye.github.io/warga-games/dam-haji/ |
 
 The site root redirects to the hub. Each game shows its version at the bottom of its home
 screen (tap it for a fresh reload); bump it when the game changes.
@@ -141,6 +142,7 @@ The hub's `supabase/arked.sql` explains each limit; keep it in step with any sco
 | Syif NOC | 2,400 | 150 |
 | Guru Vokal | 1,600 | 30 |
 | Cantum | 20,000 | 500 |
+| Dam Haji | 1,500 | 100 |
 
 ## Teka Kata
 
@@ -1972,3 +1974,60 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   (levels 1 and 2 in under 5 s): **500**.
 - Rules in `cantum/js/puzzle.js`, drawing in `scene.js`. `?tahap=N` on localhost starts at
   level N (not recorded).
+
+## Dam Haji
+
+- The kampung draughts, by the rules on [gamedama.com/dam-haji](https://gamedama.com/dam-haji/):
+  a **12×12** board (or 10×10 or 8×8, same rules; **Papan** on the home screen), played on the
+  dark squares, each side's first n/2 − 1 rows full (30, 20 or 12 men a side). You play **White**
+  from the bottom against the AI (Mudah, Sederhana, Susah, Pakar) or a friend on the same phone
+  (**2 Pemain**, Black at the top). The side that starts takes turns from game to game; it changes
+  only when a game is played out (`damhaji.first`), so leaving doesn't pick who starts.
+- Rules (`dam-haji/js/rules.js`, unit-tested): a man moves one square diagonally **forward** and
+  captures diagonally forward only. **Capturing is compulsory**; after a capture the same piece goes
+  on capturing while it can, but the longest chain is not required. A man that ends on the far row
+  becomes a **haji**, which flies any distance along a diagonal, forwards or back, and captures from
+  afar (landing on any empty square beyond the piece). Within a move a piece is captured once and
+  stays in the way until the move ends. A side that can't move (no pieces, or all blocked) loses.
+  The page leaves draw rules out ("simplified in this online version"); here 25 moves a side with
+  only hajis moving and nothing captured (`DRAW_QUIET`) is a draw. The page doesn't say what
+  happens if a capture can go on, or who starts; those two are this game's choices.
+- Play: tap a lit piece, then a dotted square. A capture with more than one way on is tapped hop
+  by hop (the pieces jumped dim until the move ends); one with only one way on goes by itself. With
+  only one piece able to move, it's chosen already. Keyboard: the arrows move a cursor, Enter or
+  Space taps, Esc lets go.
+- AI: negamax with alpha-beta, playing forced captures out past its depth. Mudah looks one move
+  ahead and plays at random a third of the time; Sederhana looks 3 plies ahead and picks among
+  moves near its best; Susah 5 plies; Pakar deepens until 1.1 s is spent (Susah stops there too,
+  on a slow phone). Ties go at random. The AI thinks in a worker (`dam-haji/js/ai-worker.js`), so
+  the screen stays responsive while it does (in a browser test the longest pause in a Pakar turn
+  fell from about 1.1 s to 70 ms); its minimum pause before moving runs at the same time. Where
+  module workers can't run, or the worker doesn't load or answer within 5 s, it falls back to the
+  main thread. In tests Sederhana beats Mudah, and Susah beats
+  Sederhana, at least 4 games in 6.
+- The game is saved at every move (`damhaji.saved`): ‹, a reload or the phone closing the page
+  loses nothing, and the home screen offers **Sambung** or **Permainan Baharu**.
+- Only games against the AI are recorded, every one played out: a win earns 55–100% of the
+  level's maximum (150, 400, 800, 1,500 on 12×12; ×0.8 on 10×10, ×0.6 on 8×8), more for more of
+  your pieces left. A loss or draw records 0. The per-second limit: in 200 simulated 8×8 games
+  against Mudah the quickest win took 15 AI moves, and each AI move takes at least 0.65 s (a
+  0.45 s pause and a hop), so a win takes over 10 s; even the 8×8 Pakar maximum (900) stays under
+  **100** a second.
+- 3D with Three.js (`dam-haji/js/scene.js`, `shared/vendor/`, fetched while the home screen
+  shows): a wooden board in a raised dark frame, its squares pale and dark with their own grain,
+  on the page's own background with its shadow; turned wooden pieces (a rounded edge, a groove
+  and a shallow dish on top) that hop square to square in an arc, the chosen one floating up on a
+  gold ring, the squares it may land on marked with gold dots, the pieces it jumps see-through
+  until the move ends, then sinking away. A **haji** is two of the same pieces stacked: on
+  promotion the second one drops on. The board fits between the status line and the tallies;
+  swipe to turn or tilt it, and **3D** / **Atas** under it (or V) turns the view between tilted
+  and straight down (↺, or 0, puts a turned view back; kept in `damhaji.view`). A tap on a dotted
+  square counts even where a piece in front covers its edge. The picture is only redrawn when
+  something changes (the glow pulses at 30 frames a second), its shadows only when a piece moves
+  (not for the glow or a turn of the camera), and nothing while the page is hidden. A piece is
+  576 triangles (32 sides), so the 60 pieces of a new 12×12 game are about 35,000 (1,144 each before). On a weaker phone the
+  shadow map and board texture are half the size. Where WebGL can't run, the
+  flat board (`dam-haji/js/papan.js`) stands in. Synthesised sounds (`dam-haji/js/sound.js`).
+- On localhost, `window.damHajiUji` is for browser tests: `screenOf(square)` says where a square
+  is on the screen (so a test can tap moves on the 3D board), `pieces()` what the scene holds and
+  draws, and `ai()` whether the AI's worker is running.

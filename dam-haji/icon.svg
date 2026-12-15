@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <!-- A corner of the wooden board, its frame darker. -->
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6b3d20"/>
+      <stop offset="1" stop-color="#3c2010"/>
+    </linearGradient>
+    <pattern id="sq" width="24" height="24" patternUnits="userSpaceOnUse" x="6" y="6">
+      <rect width="24" height="24" fill="#e6c995"/>
+      <rect x="12" width="12" height="12" fill="#85522f"/>
+      <rect y="12" width="12" height="12" fill="#85522f"/>
+    </pattern>
+    <radialGradient id="light" cx=".36" cy=".3" r=".75">
+      <stop offset="0" stop-color="#fffdf6"/><stop offset=".5" stop-color="#f1dfbb"/><stop offset="1" stop-color="#cfae78"/>
+    </radialGradient>
+    <radialGradient id="dark" cx=".36" cy=".3" r=".75">
+      <stop offset="0" stop-color="#7a5240"/><stop offset=".5" stop-color="#3b2219"/><stop offset="1" stop-color="#170a06"/>
+    </radialGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="url(#frame)"/>
+  <rect x="6" y="6" width="52" height="52" rx="4" fill="url(#sq)"/>
+  <!-- A dark man, and a light one below it -->
+  <circle cx="48" cy="12" r="5" fill="url(#dark)" stroke="#0c0504" stroke-width="0.8"/>
+  <circle cx="24" cy="36" r="5" fill="url(#dark)" stroke="#0c0504" stroke-width="0.8"/>
+  <circle cx="48" cy="48" r="5" fill="url(#light)" stroke="#8d6a3a" stroke-width="0.8"/>
+  <!-- The haji: two light pieces stacked -->
+  <circle cx="34" cy="32.5" r="11" fill="url(#light)" stroke="#8d6a3a" stroke-width="1"/>
+  <ellipse cx="34" cy="31" rx="11" ry="10.2" fill="#a7834f"/>
+  <circle cx="34" cy="27" r="11" fill="url(#light)" stroke="#8d6a3a" stroke-width="1"/>
+  <circle cx="34" cy="27" r="6.6" fill="none" stroke="#a7834f" stroke-width="0.9" opacity="0.7"/>
+</svg>

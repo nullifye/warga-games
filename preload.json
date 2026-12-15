@@ -699,6 +699,31 @@
       "shared/leaderboard.js",
       "shared/board.js",
       "shared/reload.js"
+    ],
+    "dam-haji": [
+      "dam-haji/",
+      "shared/base.css",
+      "shared/puzzle-page.css",
+      "dam-haji/css/dam-haji.css",
+      "shared/theme-boot.js",
+      "dam-haji/js/main.js",
+      "dam-haji/js/rules.js",
+      "dam-haji/js/papan.js",
+      "dam-haji/js/sound.js",
+      "shared/appswarga.js",
+      "shared/touch-buttons.js",
+      "shared/arked-link.js",
+      "shared/profile.js",
+      "shared/shared-store.js",
+      "shared/profile-options.js",
+      "shared/select.js",
+      "shared/uuid.js",
+      "shared/account.js",
+      "shared/config.js",
+      "shared/rng.js",
+      "shared/leaderboard.js",
+      "shared/board.js",
+      "shared/reload.js"
     ]
   }
 }
