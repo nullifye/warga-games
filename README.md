@@ -1113,7 +1113,9 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   (higher) for the ustazah; a line that doesn't start with one of them is not voiced. No
   background sound and no music. The effects follow the **Bunyi** switch, the teacher's voice the **Suara Guru** switch
   under it. They start on the first touch (browsers require one) and keep away while the qari
-  recites; the murmur never plays while the microphone listens or the teacher speaks aloud.
+  recites; the murmur never plays while the microphone listens or the teacher speaks aloud. The
+  teacher's words stop at once when Bunyi or Suara Guru is turned off or the qari starts, and a
+  word still loading plays only if no newer answer came meanwhile.
 - In the last 5 seconds "Cepat sikit…" or "Hampir habis!" pops up in a small bubble of its own on
   the main bubble's bottom-right corner, its tail pointing up at it: the question stays in sight
   to the end, and the teacher's face and the answers stay clear (checked down to 320 px wide).

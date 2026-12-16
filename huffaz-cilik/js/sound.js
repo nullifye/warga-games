@@ -10,9 +10,9 @@ let ctx = null;
 let muted = false;
 let quiet = false;
 
-export const setMuted = (m) => { muted = m; };
-/** While the qari recites, the game makes no sound of its own. */
-export const setQuiet = (q) => { quiet = q; };
+export const setMuted = (m) => { muted = m; if (m) hush(); };
+/** While the qari recites, the game makes no sound of its own (the teacher stops mid-word). */
+export const setQuiet = (q) => { quiet = q; if (q) hush(); };
 
 /** Creates or wakes the audio context; call from a tap or key press (browsers require one). */
 export function unlockSound() {
@@ -106,6 +106,17 @@ const WORDS = ['syabas', 'tahniah', 'jawapan', 'cuba', 'kamu', 'sikit'];
 const WORDS_RATE = { ustaz: 0.92, ustazah: 1.18 };
 const buffers = new Map(); // word → Promise of its AudioBuffer (null if it can't be had)
 let saying = null; // { src, until }
+let said = 0; // counts speak() calls: a word still loading plays only if it is still the latest
+let voiceOn = true;
+
+/** The Suara Guru switch: off stops the teacher now, and any words still loading. */
+export const setVoice = (on) => { voiceOn = on; if (!on) hush(); };
+
+function hush() {
+  said += 1;
+  saying?.src.stop();
+  saying = null;
+}
 
 function loadWords(word) {
   if (!buffers.has(word)) {
@@ -123,9 +134,11 @@ function loadWords(word) {
 /** The teacher says the opening words of `line` aloud, when it starts with one of WORDS. */
 export async function speak(line, who = 'ustaz') {
   const word = line.match(/^\p{L}+/u)?.[0].toLowerCase();
-  if (!WORDS.includes(word) || muted || quiet || !ctx) return;
+  if (!WORDS.includes(word) || !voiceOn || muted || quiet || !ctx) return;
+  const n = ++said;
   const buf = await loadWords(word);
-  if (!buf || muted || quiet || ctx.state !== 'running') return;
+  // Loaded late: a newer answer's words, the switch or the qari came first.
+  if (!buf || n !== said || !voiceOn || muted || quiet || ctx.state !== 'running') return;
   saying?.src.stop();
   const src = ctx.createBufferSource();
   src.buffer = buf;

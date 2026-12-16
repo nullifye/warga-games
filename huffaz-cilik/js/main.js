@@ -15,7 +15,7 @@ import { words, tokenize, judgeWord, align } from './arabic.js';
 import { LINES } from './lines.js';
 import { createBubble } from './dialog.js';
 import { guruSvg, rosette, stars, ICONS } from './art.js';
-import { setMuted, setQuiet, unlockSound, play as playSound, voice, speak, speaking } from './sound.js';
+import { setMuted, setQuiet, setVoice, unlockSound, play as playSound, voice, speak, speaking } from './sound.js';
 import { playAyah, playAyat, stopAll, qariAvailable, onQari, preloadAyah, isBlocked } from './qari.js';
 import { $, h, button, arabic, svgInto, toast, fmt, formatTime, line, ayahOf, wait } from './ui.js';
 import { K, storeGet, storeSet, storeDel, settings, saveSetting, progress, stats, todaysDaily, roundsToday, countRound } from './store.js';
@@ -206,6 +206,7 @@ function renderSound() {
   vo.setAttribute('aria-disabled', String(!on));
   $('#set-voice-hint').textContent = !on ? 'Hidupkan Bunyi dahulu' : talk ? 'Guru menyebut "Syabas!" atau "Cuba lagi!"' : 'Guru bercakap tanpa bunyi';
   voiceOn = talk;
+  setVoice(talk);
   setMuted(!on);
 }
 
