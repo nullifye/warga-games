@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dailyLevel } from '../daily.js';
-import { createDailyService, dailyConfig } from '../server/local-daily.mjs';
+import { dailyConfig } from '../daily-config.js';
+import { createDailyService } from '../server/local-daily.mjs';
 
 const profile = (id) => ({ p_player_id: id, p_nickname: id, p_user_type: 'pelajar', p_campus: 'Shah Alam' });
 const flawless = { throws: 1, answers: 1 };
@@ -71,4 +72,33 @@ test('an uninstalled production daily RPC shows a clear status and preserves oth
     Response.json({ code: '42501', message: 'Akaun disekat.' }, { status: 403 })), {
     code: '42501', message: 'Akaun disekat.',
   });
+});
+
+test('missing RPC falls back to the same Malaysia schedule, with no ranking attempt', async () => {
+  const { dailyTicket } = await import('../daily.js');
+  const missing = async () => Response.json({ code: 'PGRST202' }, { status: 404 });
+  const before = new Date('2026-12-14T15:59:59Z');
+  const after = new Date('2026-12-14T16:00:00Z');
+  const preview = await dailyTicket('today', {}, missing, before);
+  const attempt = await dailyTicket('open', { p_player_id: 'A' }, missing, before);
+  assert.deepEqual(preview, { ...dailyConfig('2026-12-14'), deviceOnly: true });
+  assert.deepEqual(attempt, preview);
+  assert.equal(attempt.attempt_id, undefined);
+  assert.equal(dailyLevel(attempt).mission.rounds.length, 3);
+  assert.equal((await dailyTicket('open', {}, missing, after)).date, '2026-12-15');
+  const ranked = { ...dailyConfig('2026-12-14'), attempt_id: 'server-attempt' };
+  assert.deepEqual(await dailyTicket('open', {}, async () => Response.json(ranked), before), ranked);
+  await assert.rejects(dailyTicket('open', {}, async () =>
+    Response.json({ code: '42501', message: 'Akaun disekat.' }, { status: 403 }), before), { code: '42501' });
+});
+
+test('device records retain only the best score for each day in separate storage', async () => {
+  const { readDeviceBest, saveDeviceBest } = await import('../daily.js');
+  const values = new Map();
+  const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) };
+  assert.deepEqual([240, 280, 260].map(points => saveDeviceBest('2026-12-14', points, storage)), [240, 280, 280]);
+  assert.equal(readDeviceBest('2026-12-15', storage), null);
+  assert.equal(saveDeviceBest('2026-12-15', 260, storage), 260);
+  assert.equal(readDeviceBest('2026-12-14', storage), 280);
+  assert.ok([...values.keys()].every(key => key.startsWith('arked.ar-daily.device-best:')));
 });

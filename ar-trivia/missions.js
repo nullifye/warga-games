@@ -1,3 +1,5 @@
+import { campaignQuestion, roundTypes } from './campaign.js';
+
 // Jawapan tunggal ialah pilihan pertama. Untuk soalan susunan, pilihan disimpan mengikut urutan jawapan.
 export const missions = [
   {
@@ -157,13 +159,15 @@ export function available(mission, record) {
     completedRounds(previous, record) === previous.rounds.length);
 }
 
-export function createLevel(mission, record) {
+export function createLevel(mission, record, session = { used: new Set(), recoveries: new Map() }) {
   const saved = completedRounds(mission, record);
+  const round = saved === mission.rounds.length ? 0 : saved;
   return {
     mission,
-    round: saved === mission.rounds.length ? 0 : saved,
+    round,
     phase: 'hunt',
     answered: 0,
+    campaign: { ...session, recovery: session.recoveries.get(mission.id + ':' + round) ?? null },
   };
 }
 
@@ -182,23 +186,56 @@ export function land(level, hit) {
   level.phase = hit ? 'intake' : 'hunt';
 }
 
+export function quizQuestion(level) {
+  if (!level.campaign) return currentRound(level);
+  return level.campaign.recovery?.question ?? campaignQuestion(level.mission, level.round);
+}
+
 export function revealQuiz(level) {
   if (level.phase !== 'intake') return;
-  level.phase = 'quiz';
+  const campaign = level.campaign;
+  const isMini = campaign && roundTypes[level.mission.id][level.round] !== 'quiz';
+  level.phase = isMini && !campaign.recovery?.question ? 'mini' : 'quiz';
   level.answered = 0;
+  if (campaign && !isMini) campaign.used.add(currentRound(level).question);
+}
+
+function lockRound(level) {
+  level.phase = 'locked';
+  return { captured: level.round + 1, last: level.round + 1 === level.mission.rounds.length };
 }
 
 export function answer(level, choice) {
   if (level.phase !== 'quiz') return;
-  const question = currentRound(level);
+  const question = quizQuestion(level);
   if (choice !== level.answered) {
     level.phase = 'escape';
     return { hint: question.hint };
   }
   level.answered++;
   if (question.ordered && level.answered < question.choices.length) return {};
-  level.phase = 'locked';
-  return { captured: level.round + 1, last: level.round + 1 === level.mission.rounds.length };
+  if (level.campaign?.recovery?.question) {
+    level.campaign.recovery.question = null;
+    level.phase = 'mini';
+    return { retryMini: true };
+  }
+  return lockRound(level);
+}
+
+export function completeMini(level, passed, random = Math.random) {
+  if (level.phase !== 'mini') return;
+  if (passed) return lockRound(level);
+  const campaign = level.campaign;
+  if (!campaign.recovery) {
+    const candidates = missions.flatMap(mission => mission.rounds.map((round, index) => ({ mission, index, round })))
+      .filter(({ round, mission, index }) => !campaign.used.has(round.question) && roundTypes[mission.id][index] !== 'quiz');
+    const picked = candidates[Math.floor(random() * candidates.length)];
+    campaign.used.add(picked.round.question);
+    campaign.recovery = { question: campaignQuestion(picked.mission, picked.index) };
+    campaign.recoveries.set(level.mission.id + ':' + level.round, campaign.recovery);
+  }
+  level.phase = 'escape';
+  return { retry: true };
 }
 
 // Aksi badan mengikuti perjalanan maskot dalam ruang dunia.
@@ -248,5 +285,6 @@ export function advance(level) {
     return;
   }
   level.round++;
+  if (level.campaign) level.campaign.recovery = level.campaign.recoveries.get(level.mission.id + ':' + level.round) ?? null;
   level.phase = 'hunt';
 }

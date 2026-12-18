@@ -1,15 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { todayKL } from '../../shared/rng.js';
+import { dailyConfig } from '../daily-config.js';
 
 // Penyesuai pelayan pembangunan. Data diasingkan dan hanya hidup dalam proses ini.
-const ids = ['book', 'bot', 'stamp', 'projector', 'umbrella', 'cap', 'bus', 'card'];
-export function dailyConfig(date) {
-  const day = Math.round((Date.parse(date + 'T00:00:00Z') - Date.UTC(2025, 0, 1)) / 86400000);
-  return { version: 1, date, mascot: ids[((day % 8) + 8) % 8],
-    questions: [0, 1, 2].map(index => (((day * 3 + index * 7) % 19) + 19) % 19),
-    seed: ((day % 2147483629) + 2147483629) % 2147483629, pattern: (((day + Math.floor(day / 8)) % 4) + 4) % 4 };
-}
-
 function score(rounds) {
   if (!Array.isArray(rounds) || rounds.length !== 3 || rounds.some(row =>
     !['throws', 'answers'].every(key => Number.isInteger(row?.[key]) && row[key] >= 1 && row[key] <= 1000))) {

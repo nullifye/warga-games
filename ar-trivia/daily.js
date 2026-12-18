@@ -1,3 +1,5 @@
+import { todayKL } from '../shared/rng.js';
+import { dailyConfig } from './daily-config.js';
 import { rpc } from '../shared/leaderboard.js';
 import { missions } from './missions.js';
 
@@ -19,6 +21,33 @@ export function dailyRPC(name, payload = {}, fetchImpl = globalThis.fetch) {
     if (!response.ok) throw new Error(data.message);
     return data;
   });
+}
+
+const deviceKey = 'arked.ar-daily.device-best:v1';
+
+export async function dailyTicket(name, payload = {}, fetchImpl = globalThis.fetch, now = new Date()) {
+  const date = todayKL(now);
+  try {
+    return await dailyRPC(name, payload, fetchImpl);
+  } catch (error) {
+    if (error.code !== 'PGRST202') throw error;
+    return { ...dailyConfig(date), deviceOnly: true };
+  }
+}
+
+export function readDeviceBest(date, storage) {
+  try {
+    const score = Number((storage ?? globalThis.localStorage).getItem(deviceKey + ':' + date));
+    return Number.isInteger(score) && score >= 240 && score <= 300 && score % 20 === 0 ? score : null;
+  } catch { return null; }
+}
+
+export function saveDeviceBest(date, points, storage) {
+  const best = Math.max(readDeviceBest(date, storage) ?? 0, points);
+  try {
+    (storage ?? globalThis.localStorage).setItem(deviceKey + ':' + date, String(best));
+    return best;
+  } catch { return null; }
 }
 
 export function dailyLevel(ticket) {

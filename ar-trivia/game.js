@@ -1,3 +1,6 @@
+import { openCamera, optionalOrientation } from './camera.js';
+import { roundTypes } from './campaign.js';
+import { createMini, demoDone, flashAt, miniInput, miniPrompt, tickMini } from './minigames.js';
 import { backToArked, initFromArked } from '../shared/arked-link.js';
 import { closeMiniApp, inAppsWarga, initAppsWarga, notifyAppReady } from '../shared/appswarga.js';
 import { gameKey, readShared, syncShared, updateShared } from '../shared/shared-store.js';
@@ -6,8 +9,8 @@ import { mulberry32, shuffle } from '../shared/rng.js';
 import { createBoard } from '../shared/board.js';
 import { initProfile, loadProfile, withProfile } from '../shared/profile.js';
 import { isBanned, showBanned } from '../shared/account.js';
-import { dailyLevel, dailyRPC, dailyUnavailable, retryDaily, sendDaily } from './daily.js';
-import { advance, answer, available, campaignProgress, createLevel, currentRound, land, launch, mainCount, missions, pose, revealQuiz } from './missions.js';
+import { dailyLevel, dailyRPC, dailyTicket, readDeviceBest, retryDaily, saveDeviceBest, sendDaily } from './daily.js';
+import { advance, answer, available, campaignProgress, completeMini, createLevel, currentRound, land, launch, mainCount, missions, pose, quizQuestion, revealQuiz } from './missions.js';
 
 const byId = id => document.getElementById(id);
 const app = byId('app');
@@ -18,10 +21,13 @@ const fromArked = initFromArked();
 let active;
 let endingXR;
 let xrSupported;
+const ios = /iPhone|iPod|iPad/.test(navigator.userAgent);
 
 let menuTab = 'campaign';
 let dailySubmission;
 let previewRequest = 0;
+let deviceDaily = false;
+const campaignSession = { used: new Set(), recoveries: new Map() };
 
 const board = createBoard({
   root: byId('board'),
@@ -72,9 +78,9 @@ function missionMenu() {
   byId('tab-daily').setAttribute('aria-pressed', String(daily));
   byId('daily-menu').hidden = !daily;
   byId('missions').hidden = daily;
-  byId('open-camera').textContent = daily ? 'Mula Misi Harian' : 'Mula Level';
   if (daily) {
-    byId('mission-instruction').textContent = 'Rekod ranking disimpan selepas tiga pusingan selesai.';
+    byId('mission-instruction').textContent = deviceDaily ? 'Rekod terbaik disimpan pada peranti ini.' :
+      'Rekod ranking disimpan selepas tiga pusingan selesai.';
     return;
   }
   if (!available(selected, rounds)) selected = missions.find(mission =>
@@ -143,15 +149,21 @@ async function previewDaily() {
   const summary = byId('daily-summary');
   summary.textContent = 'Memuatkan misi Malaysia…';
   try {
-    const ticket = await dailyRPC('today');
+    const ticket = await dailyTicket('today');
     const mascot = dailyLevel(ticket).mission;
-    if (request === previewRequest) summary.textContent = ticket.date + ' · ' + mascot.name;
+    if (request !== previewRequest) return;
+    deviceDaily = Boolean(ticket.deviceOnly);
+    byId('open-board').hidden = deviceDaily;
+    if (menuTab === 'daily') missionMenu();
+    const best = deviceDaily ? readDeviceBest(ticket.date) : null;
+    summary.textContent = ticket.date + ' · ' + mascot.name +
+      (deviceDaily ? ' · Tanpa ranking' : '') +
+      (best === null ? '' : ' · Rekod peranti ' + best + '/300');
   } catch (error) {
-    if (request === previewRequest) summary.textContent = error.code === 'PGRST202' ? dailyUnavailable :
-      'Misi belum dapat dimuatkan. Cuba semula dengan menekan Mula Misi Harian.';
+    if (request === previewRequest) summary.textContent = 'Misi belum dapat dimuatkan. Cuba semula dengan menekan Mula Misi Harian.';
   }
   const profile = loadProfile();
-  if (profile?.playerId) retryDaily(profile.playerId);
+  if (!deviceDaily && profile?.playerId) retryDaily(profile.playerId);
 }
 
 function showMenuTab(tab) {
@@ -175,25 +187,21 @@ function syncProgress() {
   });
 }
 
-function stopStream(stream) {
-  stream?.getTracks().forEach(track => track.stop());
-}
-
 function teardown() {
   const game = active;
   if (!game) return endingXR;
   active = null;
-  game.orientationListener && removeEventListener('deviceorientation', game.orientationListener);
-  stopStream(game.stream);
-  if (game.video) {
-    game.video.srcObject = null;
-    game.video.remove();
-  }
+  closeChallenge(game);
+  clearInterval(game.trackingWatch);
+  clearTimeout(game.startupWatch);
+  game.stopSlam?.();
+  game.camera?.abort();
   if (!game.xr) {
     game.scene?.stop();
     return endingXR;
   }
   game.xr.removeEventListener('end', game.onEnd);
+  game.removeSpaceReset?.();
   game.xr.removeEventListener('select', game.onSelect);
   game.scene?.pause();
   const done = game.xr.end().catch(() => {}).finally(() => {
@@ -212,68 +220,52 @@ function menu(message = '', focus = true) {
   if (focus) byId('open-camera').focus();
 }
 
-function cameraMessage(error) {
-  if (!isSecureContext) return 'Kamera perlukan HTTPS. Anda boleh terus main tanpa kamera.';
+function arFailure(message) {
+  menu(message + ' Pilih Main dengan Kamera atau Main Tanpa Kamera.');
+}
+
+function arPolicy(mode) {
+  if (!isSecureContext) return 'Akses kamera memerlukan halaman HTTPS.';
   const policy = document.permissionsPolicy ?? document.featurePolicy;
   if (window.top !== window && policy?.allowsFeature('camera') === false) {
-    return 'Hos yang membenamkan permainan ini menyekat kamera. Anda boleh terus main tanpa kamera.';
+    return 'Launcher menyekat kebenaran kamera dalam iframe.';
   }
-  if (['NotAllowedError', 'SecurityError'].includes(error?.name)) {
-    return 'Akses kamera ditolak. Semak izin dalam pelayar atau main tanpa kamera.';
+  if (mode === 'xr' && window.top !== window && policy?.allowsFeature('xr-spatial-tracking') === false) {
+    return 'Launcher menyekat xr-spatial-tracking dalam iframe.';
   }
-  return 'Kamera tidak tersedia. Anda boleh terus main tanpa kamera.';
+  if ((mode === 'camera' || mode === 'slam') && !navigator.mediaDevices?.getUserMedia) return 'Akses kamera tidak tersedia dalam pelayar ini.';
+  if (mode === 'xr' && (endingXR || !navigator.xr || xrSupported === false)) {
+    return 'Pelayar atau peranti ini tidak menyokong WebXR immersive-ar dengan ARCore.';
+  }
 }
 
-async function startCamera(game) {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Kamera tidak tersedia');
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: { facingMode: { ideal: 'environment' }, width: { ideal: 960 }, height: { ideal: 720 } },
-  });
-  if (active !== game) {
-    stopStream(stream);
+function trackingStatus(game, state, now) {
+  if (active !== game) return;
+  const label = byId('tracking-status');
+  if (state === 'ready') game.trackedAt = now;
+  const changed = game.tracking !== state;
+  game.tracking = state;
+  if (state !== 'ready') {
+    game.pausedAt ??= now;
+    byId('direction-hint').hidden = true;
+    if (state === 'lost' && (changed || label.hidden) && performance.now() - game.pausedAt >= 450) {
+      label.hidden = false;
+      label.textContent = 'Halakan kembali ke kawasan tadi dan gerakkan telefon perlahan untuk sambung.';
+    }
     return;
   }
-  game.stream = stream;
-  const video = document.createElement('video');
-  video.setAttribute('playsinline', '');
-  video.setAttribute('muted', '');
-  video.setAttribute('autoplay', '');
-  video.muted = true;
-  video.srcObject = stream;
-  game.video = video;
-  stage.prepend(video);
-  await video.play();
-  const cameraTrack = stream.getVideoTracks()[0];
-  cameraTrack?.addEventListener('ended', () => {
-    if (active === game) menu('Sambungan kamera terputus. Cuba semula atau main tanpa kamera.');
-  }, { once: true });
-}
-
-function watchOrientation(game) {
-  if (game.orientationListener) return;
-  game.orientationListener = event => {
-    if (active !== game || ![event.alpha, event.beta, event.gamma].every(Number.isFinite)) return;
-    game.scene.orient(event);
-    if (!game.sensor) {
-      game.sensor = true;
-      byId('look-tip').textContent = 'Pusing telefon untuk mencari. Kekal di tempat.';
-    }
-  };
-  addEventListener('deviceorientation', game.orientationListener);
-}
-
-function requestOrientation(prompt) {
-  const sensor = window.DeviceOrientationEvent;
-  if (!sensor) return Promise.resolve(false);
-  if (typeof sensor.requestPermission !== 'function') return Promise.resolve(true);
-  if (!prompt) return Promise.resolve(false);
-  // Safari memerlukan panggilan dalam tindakan pengguna, sebelum menunggu kamera atau GL.
-  try {
-    return sensor.requestPermission().then(result => result === 'granted', () => false);
-  } catch {
-    return Promise.resolve(false);
+  if (!changed) return;
+  label.hidden = true;
+  if (game.pausedAt === undefined) return;
+  const delay = now - game.pausedAt;
+  for (const key of ['motionAt', 'phaseAt', 'miniAt']) {
+    if (Number.isFinite(game[key])) game[key] += delay;
   }
+  for (const key of ['start', 'last']) {
+    if (Number.isFinite(game.hunt[key])) game.hunt[key] += delay;
+  }
+  if (game.hunt.leg) game.hunt.leg.start += delay;
+  game.pausedAt = undefined;
 }
 
 function showDirection(game, side) {
@@ -281,24 +273,27 @@ function showDirection(game, side) {
   const hint = byId('direction-hint');
   const visible = side && game.level.phase === 'hunt';
   hint.hidden = !visible;
-  if (!visible || hint.dataset.side === side && hint.dataset.sensor === String(Boolean(game.sensor))) return;
+  if (!visible || hint.dataset.side === side && hint.dataset.sensor === String(game.mode !== 'offline')) return;
   hint.dataset.side = side;
-  hint.dataset.sensor = String(Boolean(game.sensor));
+  hint.dataset.sensor = String(game.mode !== 'offline');
   const [arrow, direction] = {
     left: ['←', 'ke kiri'], right: ['→', 'ke kanan'], up: ['↑', 'ke atas'], down: ['↓', 'ke bawah'],
   }[side];
-  hint.textContent = arrow + ' ' + (game.mode === 'xr' || game.sensor ? 'Pusing ' : 'Lihat ') + direction;
+  hint.textContent = arrow + ' ' + (game.mode === 'offline' || game.mode === 'camera' && !game.orientationActive ? 'Lihat ' : 'Pusing ') + direction;
 }
 
 function setMode(mode) {
   encounter.dataset.mode = mode;
   byId('mode').textContent = {
-    xr: 'AR Permukaan', camera: 'Mod Kamera · tindihan 3D', offline: 'Tanpa Kamera',
+    xr: 'AR Ruang · WebXR', slam: 'AR Ruang · Prototaip Buku Ulat', camera: 'Mod Kamera Ringkas', offline: 'Tanpa Kamera',
   }[mode];
-  byId('switch-camera').hidden = mode !== 'xr';
+  byId('skip-ar').hidden = true;
+  byId('tracking-status').hidden = mode === 'offline';
+  byId('tracking-status').textContent = mode === 'offline' ? '' : mode === 'camera' ? 'Membuka kamera…' : 'Memuatkan AR…';
   byId('direction-hint').hidden = true;
   byId('direction-hint').removeAttribute('data-side');
-  byId('look-tip').textContent = mode === 'xr' ? 'Pusing telefon untuk mencari. Kekal di tempat.' : 'Seret ruang 3D untuk melihat sekeliling.';
+  byId('look-tip').textContent = mode === 'offline' || mode === 'camera' ?
+    'Seret untuk melihat sekeliling.' : 'Pusing telefon untuk mencari. Kekal di tempat.';
 }
 
 function instruction(text) {
@@ -308,7 +303,7 @@ function instruction(text) {
 
 function updateRoundStatus(game) {
   const { mission, round } = game.level;
-  const label = game.daily ? 'Misi Harian · ' + game.daily.ticket.date :
+  const label = game.daily ? 'Misi Harian · ' + game.daily.ticket.date + (game.daily.ticket.deviceOnly ? ' · Tanpa ranking' : '') :
     'Level ' + (missions.indexOf(mission) + 1) + '/' + missions.length;
   byId('round-status').textContent = label + ' · Pusingan ' + (round + 1) + '/' + mission.rounds.length;
 }
@@ -317,13 +312,64 @@ function huntMessage(game) {
   const hint = { projector: 'Baling ketika lampu projektor menyala.', umbrella: 'Baling ketika payung terbuka.',
     card: 'Baling ketika muka kad menghadap anda.', bus: 'Sasarkan bas di hentian sebelum ia memecut.' }[game.mission.id];
   instruction(hint ?? 'Cari dan ketik maskot untuk baling bola.');
-  byId('switch-camera').hidden = game.mode !== 'xr';
+}
+
+function closeChallenge(game) {
+  game.viewToken = null;
+  game.challengeView?.dispose();
+  game.challengeView = null;
+  game.mini = null;
+  for (const id of ['quiz', 'mini', 'finale']) byId(id).hidden = true;
+}
+
+async function showChallengeView(game, host, config, ready) {
+  const token = {};
+  game.viewToken = token;
+  try {
+    const { makeChallengeView } = await import('./challenge-view.js');
+    if (active !== game || game.viewToken !== token) return;
+    game.challengeView = makeChallengeView(byId(host), config);
+  } catch {
+    // Teks soalan dan butang kekal tersedia jika konteks grafik kedua tidak boleh dibuka.
+  }
+  if (active === game && game.viewToken === token) ready?.();
+}
+
+function applyChallengeResult(game, result) {
+  closeChallenge(game);
+  game.phaseAt = performance.now();
+  if (result.hint || result.retry) {
+    reroute(game);
+    instruction('Maskot terlepas!');
+    byId('feedback').textContent = result.hint ? 'Baling semula. Petunjuk: ' + result.hint :
+      'Buru dan baling semula untuk mencuba lagi.';
+    return;
+  }
+  if (!game.daily) {
+    mergeProgress();
+    rounds[game.mission.id] = Math.max(rounds[game.mission.id], result.captured);
+    if (result.last) caught.add(game.mission.id);
+    storeProgress();
+  }
+  if (!result.last) {
+    game.rejoinFrom = game.motion;
+    reroute(game);
+  }
+  const attempt = game.daily?.results[game.level.round];
+  const points = attempt ? (attempt.throws === 1 && attempt.answers === 1 ? 100 : 80) : null;
+  instruction('Bola terkunci · Tangkapan ' + result.captured + '/' + game.mission.rounds.length +
+    (points ? ' · +' + points + ' mata' : ''));
+  byId('feedback').textContent = '';
+  if (!game.daily && game.mission.id === 'cap' && result.last) {
+    byId('finale').hidden = false;
+    showChallengeView(game, 'finale-stage', { finale: true });
+  }
 }
 
 function showQuiz(game) {
   const { level } = game;
   const round = level.round;
-  const question = currentRound(level);
+  const question = quizQuestion(level);
   const title = byId('question');
   const answers = byId('answers');
   const sequence = byId('sequence');
@@ -338,6 +384,11 @@ function showQuiz(game) {
 
   updateRoundStatus(game);
   title.textContent = question.question;
+  byId('quiz-kind').textContent = level.campaign?.recovery?.question ? 'Kuiz pemulihan' : 'Jawab kuiz';
+  const stage = byId('question-stage');
+  stage.dataset.daily = String(Boolean(game.daily));
+  if (game.daily) delete stage.dataset.paper;
+  else stage.dataset.paper = String(['book', 'stamp'].includes(game.mission.id));
   sequence.hidden = !question.ordered;
   answers.replaceChildren();
   for (const choice of shuffle(question.choices.map((_, index) => index), game.daily ? mulberry32(game.daily.ticket.seed + round) : Math.random)) {
@@ -347,54 +398,105 @@ function showQuiz(game) {
     button.dataset.choice = choice;
     button.textContent = question.choices[choice];
     button.addEventListener('click', () => {
-      if (active !== game || level.round !== round) return;
+      if (active !== game || game.pausedAt !== undefined || level.round !== round) return;
       const result = answer(level, choice);
       if (!result) return;
       if (level.phase === 'quiz') {
         if (question.ordered) showSequence();
         return;
       }
-      byId('quiz').hidden = true;
-      game.phaseAt = performance.now();
       if (game.daily) game.daily.results[round].answers++;
-      if (result.hint) {
-        reroute(game);
-        instruction('Maskot terlepas! Baling semula untuk soalan yang sama.');
-        byId('feedback').textContent = 'Baling semula untuk soalan yang sama. Petunjuk: ' + result.hint;
-      } else {
-        if (!game.daily) {
-          mergeProgress();
-          rounds[game.mission.id] = Math.max(rounds[game.mission.id], result.captured);
-          if (result.last) caught.add(game.mission.id);
-          storeProgress();
-        }
-        if (!result.last) {
-          game.rejoinFrom = game.motion;
-          reroute(game);
-        }
-        const attempt = game.daily?.results[round];
-        const points = attempt ? (attempt.throws === 1 && attempt.answers === 1 ? 100 : 80) : null;
-        instruction('Bola terkunci · Tangkapan ' + result.captured + '/' + game.mission.rounds.length +
-          (points ? ' · +' + points + ' mata' : ''));
-        byId('feedback').textContent = '';
-      }
+      if (result.retryMini) {
+        closeChallenge(game);
+        showMini(game);
+      } else applyChallengeResult(game, result);
     });
     answers.append(button);
   }
   if (question.ordered) showSequence();
   byId('quiz').scrollTop = 0;
   byId('quiz').hidden = false;
+  if (!game.daily) showChallengeView(game, 'question-stage', { theme: game.mission.id });
   title.focus({ preventScroll: true });
 }
 
+function refreshMini(game) {
+  const mini = game.mini;
+  const prompt = miniPrompt(mini);
+  if (byId('mini-help').textContent !== prompt) byId('mini-help').textContent = prompt;
+  for (const [index, button] of [...byId('mini-actions').children].entries()) {
+    button.disabled = game.miniAt === null || (mini.kind === 'memory' && !demoDone(mini)) ||
+      (mini.kind === 'files' && (index === 0 ? !!mini.open : !mini.open)) ||
+      (mini.kind === 'badge' && index === 4 && mini.selected < 0);
+    button.classList.toggle('flashing', mini.kind === 'memory' && flashAt(mini) === index + 1);
+    if (mini.kind === 'files' && index > 0 && index < 5) button.setAttribute('aria-pressed', mini.selected.has(index - 1));
+    if (mini.kind === 'badge' && index < 4) {
+      button.setAttribute('aria-pressed', mini.selected === index);
+      if (mini.flipped.has(index)) button.textContent = mini.cards[index];
+    }
+  }
+  if (mini.kind === 'focus') byId('mini-projection').style.filter = 'blur(' + Math.abs(mini.focus - mini.target) * .66 + 'px)';
+  game.challengeView?.draw();
+}
+
+function ringBell() {
+  const Audio = window.AudioContext ?? window.webkitAudioContext;
+  if (!Audio) return;
+  try {
+    const audio = new Audio();
+    const bell = audio.createOscillator();
+    const gain = audio.createGain();
+    bell.frequency.value = 760;
+    gain.gain.setValueAtTime(.14, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .26);
+    bell.connect(gain).connect(audio.destination);
+    bell.start();
+    bell.stop(audio.currentTime + .28);
+    bell.addEventListener('ended', () => audio.close().catch(() => {}), { once: true });
+  } catch { /* Isyarat hentian tetap boleh dibaca tanpa audio. */ }
+}
+
+function showMini(game) {
+  const mini = createMini(roundTypes[game.mission.id][game.level.round], game.level.round);
+  game.mini = mini;
+  game.miniAt = null;
+  byId('mini-title').textContent = mini.title;
+  byId('mini-projection').hidden = mini.kind !== 'focus';
+  const controls = byId('mini-actions');
+  controls.dataset.kind = mini.kind;
+  controls.replaceChildren();
+  const resolve = passed => {
+    if (passed !== undefined) applyChallengeResult(game, completeMini(game.level, passed));
+  };
+  const select = index => {
+    if (active !== game || game.pausedAt !== undefined || game.mini !== mini || game.miniAt === null || game.level.phase !== 'mini') return;
+    if (mini.kind === 'bell') ringBell();
+    resolve(miniInput(mini, index));
+    if (game.mini === mini) refreshMini(game);
+  };
+  for (const [index, option] of mini.options.entries()) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'secondary';
+    button.textContent = option;
+    button.addEventListener('click', () => select(index));
+    controls.append(button);
+  }
+  byId('mini').scrollTop = 0;
+  byId('mini').hidden = false;
+  game.resolveMini = resolve;
+  refreshMini(game);
+  showChallengeView(game, 'mini-stage', { mini, input: select }, () => { game.miniAt = performance.now(); });
+  byId('mini-title').focus({ preventScroll: true });
+}
+
 function input(game, event) {
-  if (active !== game || !game.ready || game.level.phase !== 'hunt') return;
+  if (active !== game || !game.ready || game.pausedAt !== undefined || game.level.phase !== 'hunt') return;
   const started = game.mode === 'xr' ? game.scene.throwXR(event) : game.scene.throwPointer(event);
   if (!started || !launch(game.level)) return;
   if (game.daily) (game.daily.results[game.level.round] ??= { throws: 0, answers: 0 }).throws++;
   game.phaseAt = performance.now();
   byId('feedback').textContent = '';
-  byId('switch-camera').hidden = true;
   instruction('Bola dibaling…');
 }
 
@@ -427,15 +529,25 @@ async function uploadDaily() {
 
 function dailyReward(game) {
   const { profile, results, ticket } = game.daily;
-  dailySubmission = {
-    p_attempt_id: ticket.attempt_id, p_player_id: profile.playerId, p_rounds: results,
-    p_nickname: profile.nickname, p_user_type: profile.userType, p_campus: profile.campus,
-  };
   const points = results.reduce((total, row) => total + (row.throws === 1 && row.answers === 1 ? 100 : 80), 0);
   teardown();
   showScreen('daily-result');
   byId('daily-score').textContent = ticket.date + ' · ' + points + '/300 mata';
   byId('daily-title').focus();
+  byId('daily-board').hidden = Boolean(ticket.deviceOnly);
+  if (ticket.deviceOnly) {
+    dailySubmission = null;
+    byId('daily-retry-send').hidden = true;
+    const best = saveDeviceBest(ticket.date, points);
+    byId('daily-save').textContent = best === null
+      ? 'Tanpa ranking · Pelayar tidak dapat menyimpan rekod peranti.'
+      : 'Tanpa ranking · Rekod terbaik pada peranti ini: ' + best + '/300';
+    return;
+  }
+  dailySubmission = {
+    p_attempt_id: ticket.attempt_id, p_player_id: profile.playerId, p_rounds: results,
+    p_nickname: profile.nickname, p_user_type: profile.userType, p_campus: profile.campus,
+  };
   uploadDaily();
 }
 
@@ -496,7 +608,14 @@ function run(game) {
         game.scene.intake(Math.min(1, elapsed / 1.25));
         if (elapsed >= 1.25) {
           revealQuiz(level);
-          showQuiz(game);
+          if (level.phase === 'mini') showMini(game);
+          else showQuiz(game);
+        }
+        break;
+      case 'mini':
+        if (game.miniAt !== null) {
+          game.resolveMini(tickMini(game.mini, Math.max(0, now - game.miniAt)));
+          if (game.mini) refreshMini(game);
         }
         break;
       case 'escape':
@@ -505,6 +624,11 @@ function run(game) {
         if (escaped || game.rejoinFrom) animateHunt(game, now);
         const progress = Math.min(1, elapsed / .84);
         game.scene.resolveBall(progress, escaped);
+        if (!byId('finale').hidden) {
+          game.challengeView?.draw(elapsed * 1000);
+          if (elapsed < 1.95) break;
+          closeChallenge(game);
+        }
         if (progress < 1 || (game.rejoinFrom && elapsed < 1.5 &&
           Math.hypot(game.motion.x - game.rejoinFrom.x, game.motion.z - game.rejoinFrom.z) < .22)) break;
         game.rejoinFrom = null;
@@ -518,20 +642,80 @@ function run(game) {
         break;
       }
     }
-  }, side => showDirection(game, side));
+  }, side => showDirection(game, side), (state, now) => trackingStatus(game, state, now),
+    stage => arStage(game, stage));
+}
+
+function arStage(game, stage) {
+  if (active !== game || Object.hasOwn(game.arTimes, stage)) return;
+  const elapsed = Math.round(performance.now() - game.arStarted);
+  game.arTimes[stage] = elapsed;
+  if (new URLSearchParams(location.search).get('ar-test') === '1') {
+    console.info('[Jejak Warga AR]', game.mode, stage, elapsed + ' ms');
+  }
+  const label = byId('tracking-status');
+  if (game.mode === 'camera') {
+    if (stage === 'cameraFirstFrame') label.textContent = 'Menyediakan maskot…';
+    if (stage === 'mascotVisible') label.hidden = true;
+    return;
+  }
+  if (stage === 'engineReady' && !Object.hasOwn(game.arTimes, 'cameraActive')) {
+    label.textContent = 'Membuka kamera…';
+    instruction('Benarkan akses kamera jika diminta.');
+  }
+  if (stage === 'cameraActive') {
+    label.textContent = 'Menstabilkan penjejakan ruang…';
+    byId('skip-ar').hidden = false;
+    instruction('Gerakkan telefon perlahan untuk mula.');
+  }
+  if (stage === 'anchorPlaced') {
+    byId('skip-ar').hidden = true;
+    clearTimeout(game.startupWatch);
+    game.trackingWatch = setInterval(() => {
+      if (active === game && performance.now() - game.trackedAt > 30000) {
+        arFailure('Penjejakan ruang belum pulih.');
+      }
+    }, 1000);
+    return;
+  }
+  if (stage !== 'engineReady' && stage !== 'cameraActive') return;
+  clearTimeout(game.startupWatch);
+  game.startupWatch = setTimeout(() => {
+    if (active !== game) return;
+    if (!game.scene && ('sessionOpened' in game.arTimes || 'cameraActive' in game.arTimes)) {
+      arFailure('Model 3D belum sedia. Semak sambungan dan cuba lagi.');
+      return;
+    }
+    if (stage === 'cameraActive' && game.mode === 'slam') {
+      const times = game.arTimes;
+      if (!('slamOrientation' in times)) {
+        arFailure('Safari belum menghantar bacaan orientasi. Semak izin Gerakan & Orientasi dan buka dalam Safari.');
+      } else if (!('poseAvailable' in times) && (!('slamFrame' in times) || 'slamNormal' in times)) {
+        arFailure('Kamera Safari aktif, tetapi enjin belum menghantar kedudukan AR yang lengkap.');
+      } else {
+        arFailure('Penjejakan iPhone belum stabil. Cuba permukaan bercorak dalam cahaya terang dan alih telefon sedikit ke sisi.');
+      }
+      return;
+    }
+    arFailure({
+      engineReady: 'Kamera belum aktif. Semak izin kamera.',
+      cameraActive: 'Kamera aktif tetapi penjejakan ruang belum sedia.',
+    }[stage]);
+  }, stage === 'engineReady' ? 25000 : stage === 'cameraActive' && game.mode === 'slam' ? 20000 : 12000);
 }
 
 function requestAR() {
   return navigator.xr.requestSession('immersive-ar', {
-    requiredFeatures: ['hit-test', 'dom-overlay'],
+    requiredFeatures: ['local', 'dom-overlay'],
     domOverlay: { root: app },
   });
 }
 
-async function start(mode, level, orientationAccess, daily) {
+async function start(mode, level, daily) {
   if (active) return;
   if (!daily) {
-    level ??= createLevel(selected, rounds);
+    const replay = rounds[selected.id] === selected.rounds.length;
+    level ??= createLevel(selected, rounds, replay ? undefined : campaignSession);
     if (!available(level.mission, rounds)) return;
   }
   const game = { mode, level, daily };
@@ -541,41 +725,109 @@ async function start(mode, level, orientationAccess, daily) {
   byId('quiz').hidden = true;
   byId('feedback').textContent = '';
   byId('round-status').textContent = daily ? 'Misi Harian' : '';
-  instruction('Menyediakan permainan…');
+  instruction(mode === 'offline' ? 'Menyediakan permainan…' :
+    mode === 'camera' ? 'Benarkan akses kamera jika diminta.' : 'Memuatkan AR…');
   setMode(mode);
-  let cameraReady;
+  if (mode !== 'offline') {
+    game.arTimes = {};
+    game.arStarted = performance.now();
+    game.startupWatch = setTimeout(() => {
+      if (active !== game) return;
+      if (mode === 'camera') {
+        arFailure('cameraFirstFrame' in game.arTimes ? 'Maskot belum sedia.' : 'Video kamera belum memaparkan bingkai.');
+      } else arFailure('Enjin AR belum sedia. Semak sambungan dan izin peranti.');
+    }, 25000);
+  }
   try {
-    if (mode === 'xr') {
-      // Panggil requestSession terus daripada tap, sebelum import Three.js.
-      const session = await requestAR();
-      if (active !== game) {
-        await session.end();
+    let videoReady;
+    if (mode === 'camera') {
+      game.camera = new AbortController();
+      const { signal } = game.camera;
+      byId('skip-ar').hidden = false;
+      optionalOrientation(signal, (event, angle) => {
+        if (active !== game || !game.ready) return;
+        game.scene.orient(event, angle);
+        if (game.orientationActive) return;
+        game.orientationActive = true;
+        delete byId('direction-hint').dataset.side;
+        byId('look-tip').textContent = 'Pusing telefon atau seret untuk melihat sekeliling.';
+      });
+      videoReady = openCamera(stage, signal, name => arStage(game, name), () => {
+        if (active === game) arFailure('Suapan kamera terputus.');
+      });
+      videoReady.catch(error => {
+        if (active !== game) return;
+        const denied = ['NotAllowedError', 'SecurityError'].includes(error.name);
+        arFailure(denied ? 'Akses kamera ditolak. Semak izin kamera pelayar.' : 'Kamera atau video tidak dapat dimulakan.');
+      });
+    }
+    if (mode === 'slam' && typeof window.DeviceOrientationEvent?.requestPermission === 'function') {
+      // Safari needs this call in the user's tap, before imports or camera startup.
+      const permission = await window.DeviceOrientationEvent.requestPermission();
+      if (active !== game) return;
+      if (permission !== 'granted') {
+        arFailure('Izin sensor gerakan untuk SLAM ditolak.');
         return;
       }
-      game.xr = session;
-      game.onEnd = () => {
-        session.removeEventListener('select', game.onSelect);
-        // Beri renderer peluang melepaskan framebuffer sesi sebelum scene dilupuskan.
-        setTimeout(() => {
-          if (active !== game) return;
-          game.xr = null;
-          menu('Sesi AR berakhir. Buka kamera semula atau main tanpa kamera.');
-        }, 0);
-      };
-      game.onSelect = event => input(game, event);
-      session.addEventListener('end', game.onEnd, { once: true });
-      session.addEventListener('select', game.onSelect);
-    } else if (mode === 'camera') {
-      cameraReady = startCamera(game);
-      // Pasang pengendali jika kamera gagal ketika modul Three.js sedang dimuatkan.
-      cameraReady.catch(() => {});
+    }
+    const sceneModule = import('./scene.js').then(module => {
+      if (mode !== 'offline') arStage(game, 'sceneModuleReady');
+      return module;
+    });
+    // A permission prompt or daily ticket may still be pending when the import settles.
+    sceneModule.catch(() => {});
+    const startCameraSLAM = () => import('./slam.js').then(({ startSlam }) => {
+      if (active !== game) return;
+      game.stopSlam = startSlam(stage, frame => {
+        if (game.scene) game.scene.setSlamFrame(frame);
+        else game.pendingSlamFrame = frame;
+      }, error => {
+        if (active === game) arFailure(error.message);
+      }, name => arStage(game, name));
+    }).catch(() => {
+      if (active === game) arFailure('Enjin SLAM tidak dapat dimuatkan.');
+    });
+    if (mode === 'slam' && !daily) startCameraSLAM();
+
+    let xrSession;
+    if (mode === 'xr') {
+      // requestSession mesti bermula dalam tap. Model boleh dibina sementara izin diminta.
+      arStage(game, 'engineReady');
+      xrSession = requestAR().then(async session => {
+        if (active !== game) {
+          await session.end();
+          return;
+        }
+        game.xr = session;
+        arStage(game, 'sessionOpened');
+        game.onEnd = () => {
+          session.removeEventListener('select', game.onSelect);
+          // Lepaskan framebuffer XR sebelum melupuskan scene.
+          setTimeout(() => {
+            if (active !== game) return;
+            game.xr = null;
+            game.removeSpaceReset?.();
+            arFailure('Sesi AR berakhir.');
+          }, 0);
+        };
+        game.onSelect = event => input(game, event);
+        session.addEventListener('end', game.onEnd, { once: true });
+        session.addEventListener('select', game.onSelect);
+        return session;
+      });
+      xrSession.catch(error => {
+        if (active === game) {
+          const denied = ['NotAllowedError', 'SecurityError'].includes(error.name);
+          arFailure(denied ? 'Akses kamera atau penjejakan ruang ditolak.' : 'Sesi WebXR tidak dapat dimulakan.');
+        }
+      });
     }
     if (daily) {
       try {
         daily.ticket ??= await daily.request;
         game.level ??= dailyLevel(daily.ticket);
       } catch (error) {
-        if (active === game) menu(error.code === 'PGRST202' ? dailyUnavailable : 'Misi Harian tidak dapat dimulakan. ' + error.message);
+        if (active === game) menu('Misi Harian tidak dapat dimulakan. ' + error.message);
         return;
       }
     }
@@ -584,29 +836,52 @@ async function start(mode, level, orientationAccess, daily) {
     game.savedAtStart = rounds[game.mission.id];
     game.hunt = createHunt(game.mission.id, daily ? mulberry32(daily.ticket.seed) : Math.random);
     updateRoundStatus(game);
-    const { createScene } = await import('./scene.js');
+    if (mode === 'slam' && game.mission.id !== 'book') {
+      arFailure('Prototaip iPhone tersedia untuk Buku Ulat. Pilih Buku Ulat atau main misi ini tanpa kamera.');
+      return;
+    }
+    if (mode === 'slam' && daily) startCameraSLAM();
+    const { createScene } = await sceneModule;
     if (active !== game) return;
-    game.scene = createScene(stage, game.mission.id);
-    if (game.xr) await game.scene.startXR(game.xr);
-    if (cameraReady) await cameraReady;
-    if (active !== game) return;
-    if (mode === 'camera') (orientationAccess ?? requestOrientation(false)).then(granted => {
-      if (granted && active === game) watchOrientation(game);
-    });
+    if (mode !== 'offline') arStage(game, 'modelBuildStart');
+    game.scene = createScene(stage, game.mission.id, mode);
+    if (mode !== 'offline') arStage(game, 'modelReady');
+    if (game.pendingSlamFrame) {
+      game.scene.setSlamFrame(game.pendingSlamFrame);
+      delete game.pendingSlamFrame;
+    }
+    if (xrSession) {
+      const session = await xrSession;
+      if (active !== game) return;
+      const space = await game.scene.startXR(session);
+      if (active !== game) return;
+      const reset = () => arFailure('Titik rujukan AR berubah.');
+      space.addEventListener('reset', reset, { once: true });
+      game.removeSpaceReset = () => space.removeEventListener('reset', reset);
+    }
+    if (videoReady) {
+      await videoReady;
+      if (active !== game) return;
+      clearTimeout(game.startupWatch);
+      byId('skip-ar').hidden = true;
+    }
     run(game);
   } catch (error) {
     if (active !== game) return;
-    if (mode === 'xr') {
-      await teardown();
-      if (!active && !encounter.hidden) start('camera', game.level, undefined, game.daily);
+    if (mode === 'offline') {
+      menu('Scene 3D tidak dapat dimulakan. Semak sokongan WebGL dan cuba lagi.');
+    } else if (!game.scene) {
+      arFailure('Model 3D tidak dapat dimuatkan. Semak sambungan atau sokongan WebGL.');
     } else {
-      menu(mode === 'camera' ? cameraMessage(error) : 'Scene 3D tidak dapat dimulakan. Semak sokongan WebGL dan cuba lagi.');
+      const denied = ['NotAllowedError', 'SecurityError'].includes(error.name);
+      arFailure(denied ? 'Akses kamera atau penjejakan ruang ditolak.' :
+        mode === 'xr' ? 'Sesi WebXR dengan penjejakan ruang tidak tersedia.' : 'Sesi SLAM tidak dapat dimulakan.');
     }
   }
 }
 
 app.addEventListener('beforexrselect', event => {
-  if (event.target.closest?.('button, #quiz, #reward')) event.preventDefault();
+  if (event.target.closest?.('button, .challenge, #reward')) event.preventDefault();
 });
 stage.addEventListener('pointerdown', event => {
   event.stopPropagation();
@@ -625,7 +900,7 @@ stage.addEventListener('pointermove', event => {
   gesture.moved = true;
   gesture.x = event.clientX;
   gesture.y = event.clientY;
-  if (!game.sensor) game.scene.look(dx, dy);
+  if (game.mode === 'offline' || game.mode === 'camera') game.scene.look(dx, dy);
 });
 stage.addEventListener('pointerup', event => {
   const game = active;
@@ -639,30 +914,38 @@ for (const type of ['pointercancel', 'lostpointercapture']) {
     if (active?.gesture?.id === event.pointerId) active.gesture = null;
   });
 }
-function startFromMenu(offline) {
+function startFromMenu(mode) {
   if (active) return;
   let profile;
   if (menuTab === 'daily') {
     if (isBanned()) return showBanned();
     profile = loadProfile();
-    if (!profile?.playerId) {
+    if (!deviceDaily && !profile?.playerId) {
       notice('Sediakan profil Arked Warga, kemudian tekan Mula Misi Harian.');
       withProfile(() => {});
       return;
     }
   }
-  const mode = offline ? 'offline' : !endingXR && navigator.xr && xrSupported !== false ? 'xr' : 'camera';
-  const permission = mode === 'camera' ? requestOrientation(true) : undefined;
+  const blocked = mode === 'offline' ? null : arPolicy(mode);
+  if (blocked) return arFailure(blocked);
+  if (mode === 'slam' && menuTab === 'campaign' && selected.id !== 'book') {
+    return arFailure('Prototaip iPhone tersedia untuk Buku Ulat. Pilih Buku Ulat atau main misi ini tanpa kamera.');
+  }
   let daily;
-  if (profile) {
-    const request = dailyRPC('open', { p_player_id: profile.playerId });
+  if (menuTab === 'daily') {
+    const request = dailyTicket(profile ? 'open' : 'today', profile ? { p_player_id: profile.playerId } : {})
+      .then(ticket => {
+        if (!profile && !ticket.deviceOnly) throw new Error('Sediakan profil Arked Warga untuk ranking.');
+        return ticket;
+      });
     request.catch(() => {});
     daily = { profile, request, results: [] };
   }
-  start(mode, undefined, permission, daily);
+  start(mode, undefined, daily);
 }
-byId('open-camera').addEventListener('click', () => startFromMenu(false));
-byId('no-camera').addEventListener('click', () => startFromMenu(true));
+byId('open-camera').addEventListener('click', () => startFromMenu('camera'));
+byId('open-spatial').addEventListener('click', () => startFromMenu(ios ? 'slam' : 'xr'));
+byId('no-camera').addEventListener('click', () => startFromMenu('offline'));
 byId('tab-campaign').addEventListener('click', () => showMenuTab('campaign'));
 byId('tab-daily').addEventListener('click', () => showMenuTab('daily'));
 byId('open-board').addEventListener('click', showBoard);
@@ -670,15 +953,15 @@ byId('daily-board').addEventListener('click', showBoard);
 byId('board-back').addEventListener('click', () => showMenuTab('daily'));
 byId('daily-retry').addEventListener('click', () => showMenuTab('daily'));
 byId('daily-retry-send').addEventListener('click', uploadDaily);
-byId('switch-camera').addEventListener('click', async () => {
-  const game = active;
-  if (!game || game.mode !== 'xr' || game.level.phase !== 'hunt') return;
-  const permission = requestOrientation(true);
-  instruction('Menutup sesi AR…');
-  await teardown();
-  if (!active && !encounter.hidden) start('camera', game.level, permission, game.daily);
-});
 byId('stop').addEventListener('click', () => menu());
+byId('skip-ar').addEventListener('click', async () => {
+  const game = active;
+  if (!game || game.mode === 'offline' || game.ready) return;
+  byId('skip-ar').hidden = true;
+  const ending = teardown();
+  await ending;
+  if (!active && !encounter.hidden) start('offline', game.level, game.daily);
+});
 byId('open-collection').addEventListener('click', collection);
 byId('collection-back').addEventListener('click', () => menu());
 byId('reward-collection').addEventListener('click', () => {
@@ -719,7 +1002,7 @@ window.addEventListener('storage', event => {
   if (!byId('home').hidden) missionMenu();
 });
 window.addEventListener('appswargaReady', updateExit, { once: true });
-navigator.xr?.isSessionSupported?.('immersive-ar').then(supported => { xrSupported = supported; }, () => { xrSupported = false; });
+if (!ios) navigator.xr?.isSessionSupported?.('immersive-ar').then(supported => { xrSupported = supported; }, () => { xrSupported = false; });
 initAppsWarga();
 initProfile();
 updateExit();

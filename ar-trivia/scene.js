@@ -1,3 +1,4 @@
+import { isTrackedPose, worldSpawn } from './world-spawn.js';
 import * as THREE from '../shared/vendor/three.module.min.js';
 import { stampPads } from './hunt.js';
 
@@ -264,7 +265,46 @@ function card(root, targets) {
 
 const build = { book, bot, stamp, projector, umbrella, cap, bus, card };
 
-export function createScene(stage, mission) {
+function buildCampus(world) {
+  const campus = group(world);
+  world.background = new THREE.Color(0xbcb4d0);
+  world.fog = new THREE.Fog(0xbcb4d0, 5, 19);
+
+  box(campus, 0x78946c, 0, -.23, 0, 36, .22, 36);
+  box(campus, 0xdcc9a6, 0, -.13, 0, 2.6, .05, 24);
+  box(campus, 0xdcc9a6, 0, -.10, -3.45, 22, .04, 1.85);
+  for (const x of [-1.34, 1.34]) {
+    box(campus, 0xe8d69d, x, -.105, 0, .08, .055, 24);
+  }
+
+  // Bangunan dan perabot di luar laluan maskot dan bola.
+  for (const [x, z, angle] of [[0, -7, 0], [-8, .25, Math.PI / 2], [8, .3, -Math.PI / 2], [0, 8.5, Math.PI]]) {
+    const hall = group(campus, x, -.11, z);
+    hall.rotation.y = angle;
+    box(hall, 0x776689, 0, 1.25, 0, 5.5, 2.5, 2.4);
+    box(hall, 0xa08aad, 0, 2.56, 0, 5.72, .19, 2.6);
+    box(hall, 0x564863, 0, .91, 1.21, .92, 1.82, .12);
+    box(hall, 0xdcc484, 0, 1.86, 1.33, 1.37, .12, .39);
+    for (const windowX of [-2.04, -1.14, 1.14, 2.04]) {
+      box(hall, 0xcab58a, windowX, 1.48, 1.22, .55, .61, .08);
+    }
+  }
+  for (const [x, z] of [[-2.4, -2.35], [2.6, -2.15], [-3.5, .9], [3.7, 1.3], [-3.2, -5.2], [3.65, -5.9], [-2.5, 4], [3.1, 4.5]]) {
+    const tree = group(campus, x, -.11, z);
+    cylinder(tree, 0x79665f, 0, .54, 0, .07, .11, 1.08);
+    mesh(tree, new THREE.IcosahedronGeometry(.57, 0), 0x527660, 0, 1.25, 0).scale.y = 1.22;
+    mesh(tree, new THREE.IcosahedronGeometry(.42, 0), 0x71916a, .28, 1.07, .05);
+  }
+  for (const [x, z, angle] of [[-1.89, -1.75, Math.PI / 2], [2.05, .2, -Math.PI / 2], [-1.95, 2.45, Math.PI / 2]]) {
+    const bench = group(campus, x, -.11, z);
+    bench.rotation.y = angle;
+    box(bench, 0xb59465, 0, .24, 0, .92, .07, .27);
+    box(bench, 0xb59465, 0, .4, -.13, .92, .14, .055);
+    for (const legX of [-.35, .35]) box(bench, 0x69566d, legX, .12, 0, .075, .24, .26);
+  }
+}
+
+export function createScene(stage, mission, mode = 'offline') {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.xr.enabled = true;
@@ -272,6 +312,7 @@ export function createScene(stage, mission) {
   stage.append(renderer.domElement);
 
   const world = new THREE.Scene();
+  if (mode === 'offline') buildCampus(world);
   const camera = new THREE.PerspectiveCamera(43, 1, .015, 30);
   world.add(new THREE.HemisphereLight(0xfff5da, 0x657f99, 2.5));
   const light = new THREE.DirectionalLight(0xfff0cc, 2.3);
@@ -311,32 +352,36 @@ export function createScene(stage, mission) {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const orientation = new THREE.Quaternion();
-  const view = new THREE.Vector3();
-  const forward = new THREE.Vector3();
-  const viewerMatrix = new THREE.Matrix4();
-  const surface = new THREE.Matrix4();
-  const floorNormal = new THREE.Vector3();
   const frustum = new THREE.Frustum();
   const projection = new THREE.Matrix4();
   const bounds = new THREE.Box3();
   const partBounds = new THREE.Box3();
   const location = new THREE.Vector3();
   const baseRotation = new THREE.Quaternion();
-  const sensorRotation = new THREE.Quaternion();
-  const sensorReference = new THREE.Quaternion();
-  const sensorBase = new THREE.Quaternion();
-  const euler = new THREE.Euler(0, 0, 0, 'YXZ');
-  const phoneToCamera = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+  const sensorRotation = mode === 'camera' ? new THREE.Quaternion() : null;
+  const sensorOrigin = mode === 'camera' ? new THREE.Quaternion() : null;
+  const sensorDelta = mode === 'camera' ? new THREE.Quaternion() : null;
+  const sensorEuler = mode === 'camera' ? new THREE.Euler(0, 0, 0, 'YXZ') : null;
+  const portraitCamera = mode === 'camera' ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2) : null;
   const screenAxis = new THREE.Vector3(0, 0, 1);
   const screenRotation = new THREE.Quaternion();
   let sensorAngle;
-  let sensorTarget;
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ');
   let yaw = 0;
   let pitch = 0;
   let cameraReady = false;
-  let hitSource;
+  const sampleSpawn = worldSpawn();
   let placed = false;
-  let firstTrackingFrame;
+  let slamFrame;
+  let slamUpdated = -Infinity;
+  let slamTick = -Infinity;
+  const debug = mode === 'xr' || mode === 'slam' ? new URLSearchParams(window.location.search) : null;
+  const freezeMascot = debug?.get('ar-freeze') === '1';
+  if (debug?.get('ar-test') === '1') {
+    const marker = new THREE.Mesh(new THREE.BoxGeometry(.10, .10, .10), new THREE.MeshStandardMaterial({ color: 0xffac23 }));
+    marker.position.set(0, .05, 0);
+    placement.add(marker);
+  }
   let stopped = false;
 
   const resize = () => {
@@ -350,12 +395,19 @@ export function createScene(stage, mission) {
       baseRotation.copy(camera.quaternion);
       cameraReady = true;
     }
-    camera.updateProjectionMatrix();
+    if (mode !== 'slam') camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
   };
 
   addEventListener('resize', resize);
   resize();
+
+  function updateView() {
+    euler.set(pitch, yaw, 0);
+    camera.quaternion.setFromEuler(euler).multiply(baseRotation);
+    if (sensorDelta) camera.quaternion.multiply(sensorDelta);
+    camera.updateMatrixWorld();
+  }
 
   function viewCamera() {
     return renderer.xr.isPresenting ? renderer.xr.getCamera().cameras[0] : camera;
@@ -442,94 +494,113 @@ export function createScene(stage, mission) {
     }
   }
 
-  function spawn(now, frame) {
-    if (frame) {
+  function track(now, frame, onStage) {
+    if (mode === 'offline' || mode === 'camera') return 'ready';
+
+    const sampleTime = mode === 'slam' ? slamUpdated : now;
+    const unavailable = () => {
+      if (!placed) sampleSpawn(sampleTime);
+      return placed ? 'lost' : 'searching';
+    };
+    let position;
+    let rotation;
+    if (mode === 'xr') {
+      onStage('cameraActive');
       const ref = renderer.xr.getReferenceSpace();
-      const viewer = frame.getViewerPose(ref);
-      if (!viewer?.views.length) return;
-      firstTrackingFrame ??= now;
-      const eye = viewer.views[0];
-      viewerMatrix.fromArray(eye.transform.matrix);
-      view.setFromMatrixPosition(viewerMatrix);
-      const hits = hitSource ? frame.getHitTestResults(hitSource) : [];
-      const found = hits.some(result => {
-        const hit = result.getPose(ref);
-        if (!hit) return false;
-        surface.fromArray(hit.transform.matrix);
-        floorNormal.setFromMatrixColumn(surface, 1);
-        placement.position.setFromMatrixPosition(surface);
-        const distance = placement.position.distanceTo(view);
-        return floorNormal.y >= .82 && distance >= .55 && distance <= 2.2;
-      });
-      if (!found) {
-        if (now - firstTrackingFrame < 650) return;
-        forward.set(0, 0, -1).transformDirection(viewerMatrix);
-        placement.position.copy(view).addScaledVector(forward, 1.5);
-        placement.position.y -= .17;
-      }
-      view.sub(placement.position);
-      // Laraskan saiz kawasan sekali untuk permukaan dekat, mengikut lebar pandangan XR.
-      const halfWidth = view.length() / Math.abs(eye.projectionMatrix[0]);
-      playArea.scale.setScalar(Math.min(1, halfWidth / .47));
-      placement.rotation.y = Math.atan2(view.x, view.z);
+      const viewer = ref && frame.getViewerPose(ref);
+      if (!viewer?.views.length || viewer.emulatedPosition !== false ||
+          frame.session?.visibilityState === 'hidden') return unavailable();
+      ({ position, orientation: rotation } = viewer.transform);
+    } else {
+      const reality = slamFrame;
+      if (now - slamUpdated > 250 || reality?.trackingStatus !== 'NORMAL' ||
+          reality.trackingReason === 'INITIALIZING' || reality.intrinsics?.length !== 16) return unavailable();
+      ({ position, rotation } = reality);
+      if (!isTrackedPose(position, rotation)) return unavailable();
+      camera.position.copy(position);
+      camera.quaternion.copy(rotation);
+      camera.projectionMatrix.fromArray(reality.intrinsics);
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      camera.updateMatrixWorld();
     }
+
+    if (!isTrackedPose(position, rotation)) return unavailable();
+    if (placed) return 'ready';
+    onStage('poseAvailable');
+    const anchor = sampleSpawn(sampleTime, position, rotation);
+    if (!anchor) return 'searching';
+
+    placement.position.copy(anchor.point);
+    placement.rotation.y = anchor.yaw;
     placed = true;
-    placement.visible = true;
+    onStage('trackingReady');
+    onStage('anchorPlaced');
+    return 'ready';
   }
 
   function pause() {
     renderer.setAnimationLoop(null);
-    try {
-      hitSource?.cancel();
-    } catch {
-      // Sesi yang sudah tamat boleh membatalkan sumber hit-test terlebih dahulu.
-    }
-    hitSource = null;
   }
 
   return {
     async startXR(session) {
       await renderer.xr.setSession(session);
-      if (stopped) return;
-      hitSource = await session.requestHitTestSource({ space: await session.requestReferenceSpace('viewer') });
-      if (stopped) pause();
+      return renderer.xr.getReferenceSpace();
     },
-    loop(callback, onView) {
+    setSlamFrame(frame) {
+      slamFrame = frame;
+      slamUpdated = performance.now();
+    },
+    loop(callback, onView, onTracking, onStage) {
       renderer.setAnimationLoop((now, frame) => {
-        if (!frame && sensorTarget) camera.quaternion.slerp(sensorTarget, .24);
-        if (!placed) spawn(now, frame);
-        if (placed) callback(now);
+        // Only XR session frames can report pose or tracking loss to the WebXR path.
+        if (mode === 'xr' && !frame) return;
+        const tracking = track(now, frame, onStage);
+        placement.visible = tracking === 'ready';
+        if (mode === 'xr' || mode === 'slam') onTracking(tracking,
+          mode === 'slam' && tracking === 'lost' ? Math.min(now, slamUpdated) : now);
+        if (tracking === 'ready' && !stopped && (mode !== 'slam' || slamTick !== slamUpdated)) {
+          if (mode === 'slam') slamTick = slamUpdated;
+          callback(now);
+        }
         if (stopped) return;
+        if (tracking !== 'ready') {
+          const visible = ball.visible;
+          ball.visible = false;
+          renderer.render(world, camera);
+          ball.visible = visible;
+          return;
+        }
         renderer.render(world, camera);
-        if (placed) onView(direction());
+        const side = direction();
+        if (mode !== 'offline' && !side) onStage('mascotVisible');
+        onView(side);
       });
     },
     animate(frame) {
+      if (freezeMascot && mascotFrame) return;
       mascotFrame = frame;
       traveller.position.set(frame.x, 0, frame.z);
       traveller.rotation.y = frame.yaw;
       animateModel(frame);
     },
-    orient({ alpha, beta, gamma }) {
-      const angle = screen.orientation?.angle ?? window.orientation ?? 0;
-      const rad = THREE.MathUtils.degToRad;
-      euler.set(rad(beta), rad(alpha), -rad(gamma));
-      sensorRotation.setFromEuler(euler).multiply(phoneToCamera)
-        .multiply(screenRotation.setFromAxisAngle(screenAxis, -rad(angle)));
-      if (sensorAngle !== angle) {
-        sensorAngle = angle;
-        sensorReference.copy(sensorRotation).invert();
-        sensorBase.copy(camera.quaternion);
-      }
-      sensorTarget ??= new THREE.Quaternion();
-      sensorTarget.copy(sensorRotation).multiply(sensorReference).multiply(sensorBase);
-    },
     look(dx, dy) {
       yaw -= dx * .006;
       pitch = THREE.MathUtils.clamp(pitch - dy * .006, -.95, .95);
-      euler.set(pitch, yaw, 0);
-      camera.quaternion.setFromEuler(euler).multiply(baseRotation);
-      camera.updateMatrixWorld();
+      updateView();
+    },
+    orient({ alpha, beta, gamma }, screenAngle) {
+      const radians = THREE.MathUtils.degToRad;
+      sensorEuler.set(radians(beta), radians(alpha), radians(-gamma));
+      sensorRotation.setFromEuler(sensorEuler).multiply(portraitCamera);
+      screenRotation.setFromAxisAngle(screenAxis, radians(-screenAngle));
+      sensorRotation.multiply(screenRotation);
+      if (sensorAngle !== screenAngle) {
+        sensorAngle = screenAngle;
+        sensorOrigin.copy(sensorRotation).multiply(screenRotation.copy(sensorDelta).invert()).invert();
+      }
+      sensorDelta.copy(sensorOrigin).multiply(sensorRotation);
+      updateView();
     },
     fly,
     intake(progress) {

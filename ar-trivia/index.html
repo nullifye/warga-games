@@ -56,10 +56,25 @@
     #direction-hint[data-side="right"] { right: max(.45rem, env(safe-area-inset-right)); top: 46%; }
     #direction-hint[data-side="up"] { left: 50%; top: max(8rem, env(safe-area-inset-top)); translate: -50%; }
     #direction-hint[data-side="down"] { left: 50%; bottom: max(6rem, env(safe-area-inset-bottom)); translate: -50%; }
-    #quiz { position: absolute; right: max(.65rem, env(safe-area-inset-right)); left: max(.65rem, env(safe-area-inset-left)); bottom: max(.65rem, env(safe-area-inset-bottom)); margin-inline: auto; width: min(27rem, calc(100% - 1.3rem)); max-height: 45%; overflow: auto; overscroll-behavior: contain; }
-    #answers { display: grid; gap: .4rem; }
+    .challenge { position: absolute; z-index: 2; left: 50%; bottom: max(.65rem, env(safe-area-inset-bottom)); translate: -50%;
+      width: min(30rem, calc(100% - 1.3rem)); max-height: calc(100% - 4.9rem - env(safe-area-inset-top)); overflow: auto; overscroll-behavior: contain; }
+    .challenge-art { position: relative; width: 100%; aspect-ratio: 2.54; isolation: isolate; }
+    .challenge-art canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #question-stage:not([hidden]) { min-height: 7.2rem; aspect-ratio: auto; }
+    #question-stage:not([hidden]) canvas { position: absolute; z-index: -1; inset: 0; }
+    #question-stage:not([hidden]) #question { display: grid; min-height: 7.2rem; place-items: center; padding: .95rem 13%; text-align: center; font-size: clamp(1rem, 4.2vw, 1.25rem); }
+    #question-stage[data-paper="true"] { color: #172d32; background: #ffdda5; border-radius: .65rem; }
+    #question-stage[data-paper="false"] { background: #152e3b; border-radius: .65rem; }
+    #question-stage[data-daily="true"] { aspect-ratio: auto; }
+    #question-stage[data-daily="true"] #question { display: block; min-height: 0; padding: 0; text-align: left; }
+    #answers, #mini-actions { display: grid; gap: .4rem; }
     #answers button { text-align: left; }
-    #encounter:has(#quiz:not([hidden])) .bottom { visibility: hidden; }
+    #mini-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #mini-actions[data-kind="memory"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #mini-actions .flashing:disabled { opacity: 1; }
+    #mini-actions [aria-pressed="true"], #mini-actions .flashing { border-color: #ffcf74; box-shadow: inset 0 0 0 2px #ffcf74; }
+    #mini-projection { position: absolute; top: 43%; left: 3%; width: 61%; pointer-events: none; text-align: center; font-weight: 750; }
+    #encounter:has(.challenge:not([hidden])) .bottom { visibility: hidden; }
     #reward { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: min(90%, 24rem); text-align: center; }
     #reward-symbol { font-size: 2.8rem; }
     @media (orientation: landscape) and (max-height: 520px) {
@@ -67,7 +82,8 @@
       .bottom { justify-items: end; }
       #guidance { max-width: min(36vw, 19rem); }
       .cards { grid-template-columns: 1fr 1fr; }
-      #quiz { left: auto; top: max(.65rem, env(safe-area-inset-top)); width: min(35vw, 26rem); max-height: none; margin: 0; }
+      .challenge { left: auto; right: max(.65rem, env(safe-area-inset-right)); translate: none; width: min(55vw, 32rem); }
+      .challenge-art { max-height: 8.5rem; }
     }
     html.aw-close-visible .home { padding-top: max(3.5rem, env(safe-area-inset-top)); }
     html.aw-close-visible .hud { top: max(3.5rem, env(safe-area-inset-top)); }
@@ -82,7 +98,7 @@
         <button type="button" id="open-collection" class="secondary">Koleksi Warga <span id="count">Utama 0/6 · Bonus 0/2</span></button>
       </div>
       <h1 id="title">Jejak Warga AR</h1>
-      <p class="muted">Kejar maskot, baling bola tangkap, kemudian jawab kuiz UiTM.</p>
+      <p class="muted">Kejar maskot, baling bola tangkap, kemudian lulus cabaran.</p>
       <nav class="actions menu-tabs" aria-label="Jenis misi">
         <button type="button" id="tab-campaign" class="secondary" aria-pressed="true">Kempen</button>
         <button type="button" id="tab-daily" class="secondary" aria-pressed="false">Misi Harian</button>
@@ -99,7 +115,8 @@
       <div class="panel">
         <p id="mission-instruction"></p>
         <div class="actions">
-          <button type="button" id="open-camera">Mula Level</button>
+          <button type="button" id="open-camera">Main dengan Kamera</button>
+          <button type="button" id="open-spatial" class="secondary">AR Ruang</button>
           <button type="button" id="no-camera" class="secondary">Main Tanpa Kamera</button>
         </div>
       </div>
@@ -115,21 +132,34 @@
       <div class="hud">
         <div class="actions">
           <button type="button" id="stop" class="secondary">‹ Menu Misi</button>
-          <button type="button" id="switch-camera" class="secondary" hidden>Mod Kamera</button>
+          <button type="button" id="skip-ar" class="secondary" hidden>Main Tanpa Kamera</button>
         </div>
         <p id="mode" class="badge"></p>
         <p id="round-status" class="badge" role="status"></p>
         <p id="look-tip" class="badge"></p>
+        <p id="tracking-status" class="badge" role="status" hidden></p>
       </div>
       <div class="bottom">
         <div id="guidance"><p id="instruction" role="status" tabindex="-1"></p><p id="feedback" role="status"></p></div>
       </div>
       <p id="direction-hint" role="status" hidden></p>
-      <section id="quiz" class="panel" aria-labelledby="question" hidden>
-        <p><strong>Jawab kuiz</strong></p>
-        <h2 id="question" tabindex="-1"></h2>
+      <section id="quiz" class="panel challenge" aria-labelledby="question" hidden>
+        <p><strong id="quiz-kind">Jawab kuiz</strong></p>
+        <div id="question-stage" class="challenge-art"><h2 id="question" tabindex="-1"></h2></div>
         <p id="sequence" class="muted" hidden></p>
         <div id="answers"></div>
+      </section>
+      <section id="mini" class="panel challenge" aria-labelledby="mini-title" hidden>
+        <h2 id="mini-title" tabindex="-1"></h2>
+        <p id="mini-help"></p>
+        <div id="mini-stage" class="challenge-art">
+          <p id="mini-projection" hidden>DEWAN KONVOKESYEN</p>
+        </div>
+        <div id="mini-actions"></div>
+      </section>
+      <section id="finale" class="panel challenge" aria-labelledby="finale-title" hidden>
+        <h2 id="finale-title">Pentas konvokesyen siap</h2>
+        <div id="finale-stage" class="challenge-art"></div>
       </section>
       <section id="reward" class="panel" aria-labelledby="reward-title" hidden>
         <div id="reward-symbol" aria-hidden="true"></div>
