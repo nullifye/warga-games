@@ -285,7 +285,7 @@ function showDirection(game, side) {
 function setMode(mode) {
   encounter.dataset.mode = mode;
   byId('mode').textContent = {
-    xr: 'AR Ruang · WebXR', slam: 'AR Ruang · Prototaip Buku Ulat', camera: 'Mod Kamera Ringkas', offline: 'Tanpa Kamera',
+    xr: 'AR Ruang · WebXR', slam: 'AR Ruang · 8th Wall', camera: 'Mod Kamera Ringkas', offline: 'Tanpa Kamera',
   }[mode];
   byId('skip-ar').hidden = true;
   byId('tracking-status').hidden = mode === 'offline';
@@ -836,10 +836,6 @@ async function start(mode, level, daily) {
     game.savedAtStart = rounds[game.mission.id];
     game.hunt = createHunt(game.mission.id, daily ? mulberry32(daily.ticket.seed) : Math.random);
     updateRoundStatus(game);
-    if (mode === 'slam' && game.mission.id !== 'book') {
-      arFailure('Prototaip iPhone tersedia untuk Buku Ulat. Pilih Buku Ulat atau main misi ini tanpa kamera.');
-      return;
-    }
     if (mode === 'slam' && daily) startCameraSLAM();
     const { createScene } = await sceneModule;
     if (active !== game) return;
@@ -928,9 +924,6 @@ function startFromMenu(mode) {
   }
   const blocked = mode === 'offline' ? null : arPolicy(mode);
   if (blocked) return arFailure(blocked);
-  if (mode === 'slam' && menuTab === 'campaign' && selected.id !== 'book') {
-    return arFailure('Prototaip iPhone tersedia untuk Buku Ulat. Pilih Buku Ulat atau main misi ini tanpa kamera.');
-  }
   let daily;
   if (menuTab === 'daily') {
     const request = dailyTicket(profile ? 'open' : 'today', profile ? { p_player_id: profile.playerId } : {})
