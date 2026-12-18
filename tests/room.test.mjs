@@ -9,7 +9,7 @@ globalThis.localStorage = {
   removeItem: (k) => store.delete(k),
 };
 const {
-  createRoomClient, clockFor, formatClock, readRoomParam, roomLink, cleanCode, timerLabel, myRooms,
+  createRoomClient, clockFor, deciding, START_PICKS, formatClock, readRoomParam, roomLink, cleanCode, timerLabel, myRooms,
 } = await import('../shared/room.js');
 
 const PROFILE = { playerId: 'p1', nickname: 'Ali', userType: 'pelajar', campus: 'Shah Alam' };
@@ -47,7 +47,7 @@ const room = (over = {}) => ({
 });
 
 /** A client whose server answers from `answers[name]` (a value, or a function of the body). */
-function client(answers, time = fakeTime(), realtime = async () => { throw new Error('offline'); }) {
+function client(answers, time = fakeTime(), realtime = async () => { throw new Error('offline'); }, extra = {}) {
   const calls = [];
   const rpc = async (name, body) => {
     calls.push({ name, body });
@@ -57,7 +57,7 @@ function client(answers, time = fakeTime(), realtime = async () => { throw new E
     return structuredClone(v);
   };
   // Realtime never connects unless a test passes one, so the client polls.
-  const c = createRoomClient({ game: 'catur', profile: () => PROFILE, rpc, realtime, ...time });
+  const c = createRoomClient({ game: 'catur', profile: () => PROFILE, rpc, realtime, ...time, ...extra });
   return { c, calls, time };
 }
 
@@ -270,4 +270,48 @@ test('a banned player is marked on the phone', async () => {
   const { c } = client({ arked_room_create: Object.assign(new Error('Akaun disekat'), { code: '42501' }) });
   await assert.rejects(c.create(), { code: '42501' });
   c.dispose();
+});
+
+test('a move\'s grace: the next turn\'s clock waits for it, and the grace is sent capped', async () => {
+  const s = { ...room({ timer: { kind: 'move', per_s: 30 }, turn: 1, server_now: 1000, turn_started_at: 6000 }), at: 0 };
+  s.players = s.players.map((p) => ({ ...p, left_ms: 30000 }));
+  assert.equal(clockFor(s, 1, 4000), 30000); // still in the grace
+  assert.equal(clockFor(s, 1, 7000), 28000); // 2 s after it ended
+  const { c, calls } = client({ arked_room_create: room(), arked_room_move: room({ ply: 1, turn: 1 }) });
+  await c.create();
+  await c.move('3', 'x', 1, null, { graceMs: 90000.4 });
+  assert.equal(calls.at(-1).body.p_grace_ms, 60000);
+  await c.move('4', 'x', 0);
+  assert.equal('p_grace_ms' in calls.at(-1).body, false); // none sent without one (older servers)
+});
+
+test('who starts: the kind goes with create and quick; picks go to the server; no clock meanwhile', async () => {
+  assert.deepEqual(START_PICKS.osom, ['batu', 'gunting', 'kain']);
+  const open = room({ timer: { kind: 'move', per_s: 30 }, start: { kind: 'osom', done: false, picked: [false, false], rounds: [] },
+    server_now: 0, turn_started_at: 0 });
+  open.players = open.players.map((p) => ({ ...p, left_ms: 30000 }));
+  const picked = { ...open, start: { ...open.start, picked: [true, false] } };
+  const time = fakeTime();
+  const { c, calls } = client({ arked_room_create: open, arked_room_quick: { ...open, status: 'waiting' }, arked_room_start: picked, arked_room_state: open },
+    time, undefined, { start: 'osom' });
+  await c.create({ x: 1 });
+  assert.deepEqual(calls[0].body.p_options, { x: 1, start: 'osom' });
+  assert.equal(deciding(c.state), true);
+  assert.equal(clockFor(c.state, 0, 20000), 30000); // not running while it is decided
+  await c.start('batu');
+  assert.deepEqual(calls.at(-1), { name: 'arked_room_start', body: { p_code: 'K7QX2M', p_player_id: 'p1', p_pick: 'batu' } });
+  assert.deepEqual(c.state.start.picked, [true, false]);
+  // Nobody picks: after the pick's time the client asks again (the server then picks at random).
+  calls.length = 0;
+  await time.advance(31900);
+  assert.ok(calls.some((x) => x.name === 'arked_room_state'));
+  c.close();
+  const q = client({ arked_room_quick: { ...open, status: 'waiting', quick: true } }, fakeTime(), undefined, { start: 'osom' });
+  await q.c.quick({ kind: 'move', per_s: 30 });
+  assert.deepEqual(q.calls[0].body.p_options, { start: 'osom' });
+  q.c.close();
+  const plain = client({ arked_room_quick: { ...open, status: 'waiting', quick: true } });
+  await plain.c.quick(null);
+  assert.equal('p_options' in plain.calls[0].body, false); // Catur: as before
+  plain.c.close();
 });

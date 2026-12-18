@@ -11,8 +11,18 @@
 //   await room.move('e2e4', fen, 1);         // the move, the position after it, whose turn next
 //   await room.act('resign');                // offer_draw, accept, decline, rematch, claim_timeout
 //
+// Who moves first is the game's choice, `start` (createRoomClient({ start })), decided on the
+// server: 'seat0' (the default), 'random', 'osom' (each seat picks batu, gunting or kain, hidden
+// until both have; a tie goes again) or 'coin' (seat 1 calls kepala or bunga). For osom and coin
+// the game asks its players and sends room.start(pick); state.start says how it stands:
+// { kind, done, picked: [bool…], rounds: [[pick0, pick1]…] (osom ties), result: { seat, picks |
+// call, toss } }. A seat that doesn't pick in time is given a pick at random.
+//
+// A move may give the next turn a grace before its time starts (room.move(…, { graceMs })): the
+// time the move takes to play out on screen, up to 60 s.
+//
 // A state: { code, game, status: 'waiting'|'playing'|'finished'|'cancelled', seats, turn, ply,
-// state, moves, options, timer, quick, offer, result: { winner, reason } | null, next_code,
+// state, moves, options, timer, quick, offer, result: { winner, reason } | null, next_code, start,
 // players: [{ seat, nickname, user_type, campus, left_ms, rematch }], me (seat | null), at }
 // `at` is when it arrived (performance.now()): clockFor() counts down from there.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
@@ -26,6 +36,16 @@ const POLL_OWN_MS = 10000; // without Realtime on one's own turn: only offers, a
 const POLL_LIVE_MS = 15000; // with Realtime too, slowly, in case a nudge is lost
 const AFTER_END_MS = 120000; // a finished room is still asked about this long (a rematch), or while one is asked
 const CLAIM_AFTER_MS = 1800; // a clock at zero: ask the server to end the game after this (its grace is 1.5 s)
+const PICK_MS = 30000; // who starts, without a per-move timer: how long a seat has to pick
+
+/** What each way of deciding who starts asks its players to pick (none for seat0 and random). */
+export const START_PICKS = { seat0: [], random: [], osom: ['batu', 'gunting', 'kain'], coin: ['kepala', 'bunga'] };
+
+/** Who starts is still being decided (osom, coin): no one moves and no clock runs yet. */
+export const deciding = (state) => state?.status === 'playing' && state.start != null && !state.start.done;
+
+/** How long until the turn's time starts (ms, from when the state came): a move's grace. */
+const graceLeft = (state) => Math.max(0, (state?.turn_started_at ?? 0) - (state?.server_now ?? 0));
 
 export const roomsConfigured = () => Boolean(SUPABASE_URL && SUPABASE_KEY);
 
@@ -77,8 +97,8 @@ export function formatClock(ms) {
 export function clockFor(state, seat, now = performance.now()) {
   const p = state?.players?.find((x) => x.seat === seat);
   if (!state?.timer || p?.left_ms == null) return null;
-  if (state.status !== 'playing' || state.turn !== seat) return p.left_ms;
-  return Math.max(0, p.left_ms - (now - (state.at ?? now)));
+  if (state.status !== 'playing' || state.turn !== seat || deciding(state)) return p.left_ms;
+  return Math.max(0, p.left_ms - Math.max(0, now - (state.at ?? now) - graceLeft(state)));
 }
 
 // ---------- the rooms this phone is in (for "Sambung" on the game's home) ----------
@@ -120,10 +140,11 @@ async function defaultRealtime() {
  * A client for one room at a time (entering another leaves the first's channel).
  *   game      the game's id (as in arked_games)
  *   profile   () => the player's profile ({ playerId, nickname, userType, campus })
+ *   start     who moves first: 'seat0' (default), 'random', 'osom' or 'coin' (see the top)
  *   rpc, realtime, now, setTimer, clearTimer: for tests
  */
 export function createRoomClient({
-  game, profile, rpc = plainRpc, realtime = defaultRealtime, now = () => performance.now(),
+  game, profile, start: startKind = null, rpc = plainRpc, realtime = defaultRealtime, now = () => performance.now(),
   setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = (id) => clearTimeout(id),
 } = {}) {
   let state = null;
@@ -164,7 +185,12 @@ export function createRoomClient({
   function schedule() {
     clearTimer(claimTimer);
     claimTimer = null;
-    if (state?.status === 'playing' && state.timer && state.me != null) {
+    if (deciding(state) && state.me != null) {
+      // A seat that hasn't picked by then is given one at random by the next read.
+      const limit = (state.timer?.kind === 'move' ? state.timer.per_s * 1000 : PICK_MS);
+      const left = limit - Math.max(0, (state.server_now ?? 0) - (state.turn_started_at ?? 0)) - (now() - state.at);
+      claimTimer = setTimer(() => { if (deciding(state)) refresh().catch(() => {}); }, Math.max(0, left) + CLAIM_AFTER_MS);
+    } else if (state?.status === 'playing' && state.timer && state.me != null) {
       const left = clockFor(state, state.turn, now());
       if (left != null) {
         claimTimer = setTimer(() => {
@@ -188,7 +214,7 @@ export function createRoomClient({
   function pace() {
     if (live) return POLL_LIVE_MS;
     if (state?.status === 'finished') return state.players?.find((p) => p.seat === state.me)?.rematch ? POLL_MS : POLL_OWN_MS;
-    return state?.status === 'playing' && state.turn === state.me ? POLL_OWN_MS : POLL_MS;
+    return state?.status === 'playing' && state.turn === state.me && !deciding(state) ? POLL_OWN_MS : POLL_MS;
   }
 
   let pollPace = 0;
@@ -290,7 +316,8 @@ export function createRoomClient({
 
     /** A room to share. `seat`: the maker's seat (null for a random one). */
     async create(options = {}, timer = null, seat = null) {
-      return enter(await call('arked_room_create', { p_game: game, ...me(), p_options: options, p_timer: timer, p_seat: seat }));
+      const opts = startKind ? { ...options, start: startKind } : options;
+      return enter(await call('arked_room_create', { p_game: game, ...me(), p_options: opts, p_timer: timer, p_seat: seat }));
     },
     /** A seat in the room, or one's own seat again, or watching when it is full. */
     async join(code) {
@@ -299,13 +326,15 @@ export function createRoomClient({
     /** Quick match: pairs with someone waiting for the same timer, or waits (call leave() to stop). */
     async quick(timer = null) {
       quickTimerArg = timer;
-      const s = enter(await call('arked_room_quick', { p_game: game, p_timer: timer, ...me() }));
+      // Only a game with its own way to start sends options (older servers don't take them).
+      const quickArgs = () => ({ p_game: game, p_timer: quickTimerArg, ...me(), ...(startKind ? { p_options: { start: startKind } } : {}) });
+      const s = enter(await call('arked_room_quick', quickArgs()));
       const beat = () => {
         quickTimer = setTimer(async () => {
           if (state?.status !== 'waiting' || !state.quick) return;
           const gen = generation;
           try {
-            const next = await call('arked_room_quick', { p_game: game, p_timer: quickTimerArg, ...me() });
+            const next = await call('arked_room_quick', quickArgs());
             if (gen === generation) enter(next);
           } catch { /* the next beat tries again */ }
           if (state?.status === 'waiting' && state.quick) beat();
@@ -316,14 +345,19 @@ export function createRoomClient({
       return s;
     },
     async refresh() { return refresh(); },
-    /** One's move: the game's move text, its position after it, the seat to move next, and the result if it ends the game. */
-    async move(move, position, nextTurn, result = null) {
+    /**
+     * One's move: the game's move text, its position after it, the seat to move next, and the
+     * result if it ends the game. `graceMs`: how long the move takes to play out on screen; the
+     * next turn's time starts after it (the server allows up to 60 s).
+     */
+    async move(move, position, nextTurn, result = null, { graceMs = 0 } = {}) {
       if (!state) throw new Error('Tiada bilik.');
       const gen = generation;
       try {
         return accept(await call('arked_room_move', {
           p_code: state.code, p_player_id: profile().playerId, p_ply: state.ply + 1,
           p_move: move, p_state: position, p_next_turn: nextTurn, p_result: result,
+          ...(graceMs > 0 ? { p_grace_ms: Math.min(60000, Math.round(graceMs)) } : {}),
         }), gen);
       } catch (err) {
         if (['40001', '55000'].includes(err.code)) await refresh().catch(() => {});
@@ -331,6 +365,12 @@ export function createRoomClient({
       }
     },
     async act(action) { return act(action); },
+    /** One's pick for who starts (osom: batu, gunting, kain; coin: kepala, bunga, seat 1 only). */
+    async start(pick) {
+      if (!state) throw new Error('Tiada bilik.');
+      const gen = generation;
+      return accept(await call('arked_room_start', { p_code: state.code, p_player_id: profile().playerId, p_pick: pick }), gen);
+    },
     /** How busy online play is: { playing, searching } (one's own search not counted). */
     async stats() {
       const s = await rpc('arked_room_stats', { p_game: game, p_player_id: profile()?.playerId ?? null });
