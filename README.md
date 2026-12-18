@@ -31,6 +31,7 @@ AppsWarga app (hub repo: `nullifye/arcade`). Static site on GitHub Pages, no bui
 | Syif NOC (a network engineer's shift: subnet, firewall, IOS config, cabling and diagnosis tickets) | [`syif-noc/`](syif-noc/) | https://nullifye.github.io/warga-games/syif-noc/ |
 | Guru Vokal (fly a bird with your voice: 15 levels, 5 stages) | [`guru-vokal/`](guru-vokal/) | https://nullifye.github.io/warga-games/guru-vokal/ |
 | Cantum (puzzle platformer: join torn map pieces, walk to the lecture hall) | [`cantum/`](cantum/) | https://nullifye.github.io/warga-games/cantum/ |
+| Catur (chess online with a clock, against the AI, or two on one phone; 3D or flat) | [`catur/`](catur/) | https://nullifye.github.io/warga-games/catur/ |
 
 The site root redirects to the hub. Each game shows its version at the bottom of its home
 screen (tap it for a fresh reload); bump it when the game changes.
@@ -60,6 +61,9 @@ modules import only from `shared/`, so a game on another host can copy the folde
 | `board.js` | Papan Markah, the same in every game: tabs, loading, empty and error states; always opens on Hari Ini |
 | `leaderboard.js` | `arked_record` / `arked_top` / `arked_campus_rank` and the board lists; rounds kept until sent (`recordRound` rejects with code `queued` when one will go again by itself; `queueRound` + `flushRounds` + `onRound` for a game that follows them itself, as Hikayat Warga does) |
 | `rng.js` | Seeded PRNG, shuffle and Malaysia-time dates, for daily puzzles everyone shares |
+| `room.js` | Online rooms for any turn-based game: create, join by code or link (`?bilik=`), quick match, moves, offers, rematch, clocks (`supabase/rooms.sql` on the hub). Realtime nudges, with polling when they can't come. Live counts for the lobby |
+| `room-ui.js`, `room.css` | The online lobby: first Cari lawan or Ajak rakan, then the timer (its kind, then a preset) and, for a room, the game's own choices; a code to type; the waiting card with Kongsi / Salin / Batal |
+| `vendor/realtime.es.js` | `@supabase/realtime-js` 2.120.1 as one ES module (MIT, `REALTIME-LICENSE`), loaded only when a room is entered |
 | `base.css` | Tokens, buttons, header, top bar, leaderboard, dialogs, dropdown, toast |
 | `select.js`, `profile-options.js`, `config.js`, `uuid.js`, `reload.js` | Dropdown, user types and campuses, Supabase settings, ids, fresh reload |
 | `puzzle-page.js`, `puzzle-page.css` | The one page shell behind 2048, Susun Blok and Memori (each page sets `<html data-game>`) |
@@ -141,6 +145,7 @@ The hub's `supabase/arked.sql` explains each limit; keep it in step with any sco
 | Syif NOC | 2,400 | 150 |
 | Guru Vokal | 1,600 | 30 |
 | Cantum | 20,000 | 500 |
+| Catur | 1,500 | 300 |
 
 ## Teka Kata
 
@@ -1972,3 +1977,36 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   (levels 1 and 2 in under 5 s): **500**.
 - Rules in `cantum/js/puzzle.js`, drawing in `scene.js`. `?tahap=N` on localhost starts at
   level N (not recorded).
+
+## Catur
+
+- Chess three ways: **Dalam Talian** (online, not scored), **AI** (Mudah, Sederhana, Sukar;
+  scored) and **2 Pemain** on one phone (not scored; Undur, and the board can turn for each
+  side). The board is 3D (`catur/js/scene3d.js`: drag to turn, pinch or the wheel to zoom, drawn
+  only when something changes) or flat from above (`flat.js`, DOM squares, light for slow phones);
+  V switches, on the game screen too. Pieces in the flat view and the promotion picker are our own
+  SVGs (`pieces.js`). Rules by chess.js 1.4.0 (`catur/vendor/chess.js`, BSD-2), wrapped in
+  `rules.js` (results and reasons in Malay, replaying a room's moves to check its position).
+- Online (`shared/room.js`, `room-ui.js`): **Cari lawan** pairs any two players searching, on
+  a 10+5 clock (colours at random); **Ajak rakan** gives a code and a link to share (`?bilik=CODE`), and
+  lets the maker choose the timer and Putih, Hitam or Rawak; a code can be typed in. The lobby asks
+  how to play first, then only what applies: for a room, the timer's kind, then its presets (Kilat 3+2, Pantas 5+3, Biasa
+  10+5, Santai 15+10; or 30 s / 60 s a move). The lobby and the search card show how many are
+  playing and searching now (`arked_room_stats`, every 15 s while open).
+  Timers: a chess clock (**3+2, 5+3, 10+5, 15+10**: minutes each, seconds added per move) or
+  **30 s / 60 s a move**. The server keeps the clocks and turns down a move that comes too late
+  (1.5 s grace); a clock at zero ends the game when either side, or any read, asks. Seat 0 plays
+  White unless the room's maker chose Hitam or Rawak. Menyerah, Tawar seri (a move declines it),
+  Main Semula (both ask: a new room, colours swapped). Each move is sent as UCI with the FEN after
+  it; every client replays the moves and stops the board ("Permainan tidak sah") if they don't
+  match. A game in progress is listed on home to go back to; leaving the screen doesn't resign.
+- The AI (`ai.js`, in a worker: `ai-worker.js`) is our own: 0x88 board, negamax with alpha-beta,
+  quiescence on captures, piece-square tables, iterative deepening. Mudah looks 1 ply ahead with a
+  lot of noise, Sederhana 2 plies with quiescence, Sukar up to 6 plies in 1.5 s. It never misses a
+  mate in one. `catur/tests/ai.test.mjs` checks move generation by perft against known counts.
+- Score (AI only): a win **300 / 600 / 1,000** by level, plus up to **500** for a quick one
+  (all of it by move 20, none from move 60); a draw a third of the level's win; a loss 0, still
+  recorded as a round. Limits: 1,000 + 500: **1,500**. The quickest win is a mate in about 10
+  moves, each AI reply at least 0.6 s and each move a tap or two: past 3 s, so 800 by then is
+  under **300** a second.
+
