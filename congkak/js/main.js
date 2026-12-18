@@ -1,7 +1,7 @@
 // Congkak: screens, the osom that decides who starts, turns against the AI or a player online
 // (the room kit: shared/room.js and shared/room-ui.js; js/online.js), results and the board.
 import { AI, PLAYER, LEVELS, newGame, play, legalMoves, chooseMove, roundPoints, winner } from './rules.js';
-import { boardToView, boardFromView, checkRoom, encode, toView, sideSeat, viewMove } from './online.js';
+import { boardToView, boardFromView, checkRoom, encode, toView, sideSeat, viewMove, ONLINE_SPEED } from './online.js';
 import { setMuted, unlockSound, play as playSound } from './sound.js';
 import { initAppsWarga, appsWargaHaptic, closeMiniApp, notifyAppReady } from '../../shared/appswarga.js';
 import { initTouchButtons } from '../../shared/touch-buttons.js';
@@ -56,7 +56,11 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
 }
 
-/** mode: 'ai' | 'online'; level (the AI's); timer and lobby (the online lobby's last choices). */
+/**
+ * mode: 'ai' | 'online'; level (the AI's); timer and lobby (the online lobby's last choices).
+ * fast (fast sowing) is for games against the AI: online, both phones always sow fast
+ * (ONLINE_SPEED), so a long sowing keeps no one waiting and both see it end together.
+ */
 function settings() {
   const s = { mode: 'ai', level: 'mudah', sound: true, follow: true, fast: false, timer: QUICK_TIMER, lobby: 'quick', ...storeGet(K.settings, {}) };
   if (!LEVELS[s.level]) s.level = 'mudah';
@@ -65,6 +69,8 @@ function settings() {
   if (!['quick', 'room'].includes(s.lobby)) s.lobby = 'quick';
   return s;
 }
+/** The sowing speed: online always fast; against the AI, as the player set it. */
+const speedFor = (mode) => (mode === 'online' ? ONLINE_SPEED : settings().fast ? 2 : 1);
 const stats = () => ({ played: 0, won: 0, best: 0, ...storeGet(K.stats, {}) });
 
 /**
@@ -139,6 +145,7 @@ function renderSettings() {
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode));
   $('#mode-hint').textContent = s.mode === 'online' ? 'Lawan rakan atau sesiapa sahaja; tidak direkodkan' : 'Markah direkodkan di papan markah';
   $('#level-row').hidden = s.mode !== 'ai';
+  $('#set-fast').hidden = s.mode !== 'ai'; // online always sows fast
   for (const b of document.querySelectorAll('.cg-levels [data-level]')) b.setAttribute('aria-pressed', String(b.dataset.level === s.level));
   $('#level-hint').textContent = `Menang hingga ${number(LEVELS[s.level].max)} mata`;
   $('#btn-play').textContent = s.mode === 'online' ? 'Main Dalam Talian' : 'Main';
@@ -201,7 +208,7 @@ async function ensureScene() {
 
 async function startGame() {
   unlockSound();
-  const { level, fast } = settings();
+  const { level } = settings();
   try {
     await ensureScene();
   } catch (err) {
@@ -209,7 +216,7 @@ async function startGame() {
     toast('Peranti ini tidak dapat memaparkan 3D.');
     return go('', { replace: true });
   }
-  scene.setSpeed(fast ? 2 : 1);
+  scene.setSpeed(speedFor('ai'));
   scene.setNames('anda', 'AI');
   session = { mode: 'ai', state: newGame(), level, startedAt: Date.now(), busy: false, deciding: true };
   writeShared(gameKey(GAME_ID), { ...readShared(gameKey(GAME_ID)), lastPlayedAt: Date.now() });
@@ -523,7 +530,7 @@ async function startOnline(rs) {
   enteringNext = null;
   const opponent = rs.players.find((p) => p.seat !== rs.me)?.nickname;
   if (me != null && opponent) rememberRoom(GAME_ID, rs.code, { opponent });
-  scene.setSpeed(settings().fast ? 2 : 1);
+  scene.setSpeed(speedFor('online'));
   scene.setNames(me == null ? sideName(PLAYER, s) : 'anda', sideName(AI, s));
   scene.reset(s.state);
   scene.setTurn(s.state, false);
@@ -941,7 +948,10 @@ function init() {
   for (const b of document.querySelectorAll('.cg-levels [data-level]')) b.addEventListener('click', () => saveSetting('level', b.dataset.level));
   $('#set-sound').addEventListener('click', () => { saveSetting('sound', !settings().sound); unlockSound(); playSound('drop'); });
   $('#set-follow').addEventListener('click', () => saveSetting('follow', !settings().follow));
-  $('#set-fast').addEventListener('click', () => { saveSetting('fast', !settings().fast); scene?.setSpeed(settings().fast ? 2 : 1); });
+  $('#set-fast').addEventListener('click', () => {
+    saveSetting('fast', !settings().fast);
+    if (session?.mode === 'ai') scene?.setSpeed(speedFor('ai'));
+  });
 
   $('#btn-play').addEventListener('click', () => go(settings().mode === 'online' ? 'talian' : 'main'));
   $('#btn-board').addEventListener('click', () => go('papan'));

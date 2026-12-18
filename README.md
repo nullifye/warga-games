@@ -357,7 +357,8 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   them one by one while the camera follows it. Each hole's and store's count sits beside it,
   off the board; the marbles in hand show under the status line. Swipe or the arrow keys turn
   the view (kept between games); ↺ or 0 puts it back. Settings: AI level, camera follow, fast
-  sowing, sound.
+  sowing (against the AI; online both phones always sow fast, not a setting, so a long sowing
+  keeps no one waiting), sound.
 - **Dalam Talian** (the kit's `room.js` and lobby; `congkak/js/online.js`, unit-tested): **Cari
   lawan** pairs anyone searching on 30 s a move; **Ajak rakan** gives a code and a link and lets
   the maker choose 30 s or 60 s a move. Who starts is an osom on both phones (`start: 'osom'`):

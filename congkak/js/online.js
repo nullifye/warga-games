@@ -8,6 +8,9 @@
 // plays exactly as the real one, and the scene needs no change.
 import { PLAYER, AI, newGame, play, legalMoves } from './rules.js';
 
+/** How fast both phones sow online (the AI game's fast sowing): the same for both, not a setting. */
+export const ONLINE_SPEED = 2;
+
 /** A hole (or store) on the other side's board. */
 export const mirror = (i) => (i < 14 ? (i + 7) % 14 : i === 14 ? 15 : 14);
 
@@ -67,10 +70,11 @@ export function boardResult(st) {
 }
 
 /**
- * About how long a move's events take to play out on screen at normal speed (ms), a little over
- * rather than under: the next player's time starts after it (the room allows at most 60 s).
+ * About how long a move's events take to play out on screen (ms) at `speed` (1 normal, 2 fast),
+ * a little over rather than under: the next player's time starts after it (the room allows at
+ * most 60 s).
  */
-export function playTime(events) {
+export function playTime(events, speed = 1) {
   let ms = 900; // the hand coming in and going away
   let group = null;
   for (const e of events) {
@@ -85,7 +89,7 @@ export function playTime(events) {
     group = null;
   }
   if (events.some((e) => e.type === 'sweep')) ms += 600;
-  return Math.min(60000, ms);
+  return Math.min(60000, Math.round(ms / speed) + 500); // +0.5 s: the state's trip to the other phone
 }
 
 /** A move in the view (hole i, by the side to move): its events, and what the room is sent. */
@@ -100,7 +104,7 @@ export function viewMove(view, i, seat) {
       position: encode(after),
       nextTurn: after.turn,
       result: boardResult(after),
-      graceMs: playTime(events),
+      graceMs: playTime(events, ONLINE_SPEED),
     },
     mover: before.turn,
   };
