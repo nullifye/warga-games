@@ -46,6 +46,11 @@ export function preloadAyah(s, a) {
   next = { src, audio };
 }
 
+// One element plays every ayah. Android's web view (AppsWarga) lets an element play only after a
+// tap has started it; a new one for each ayah was refused after the first (Dengar semua), so the
+// surah stopped with "Tidak dapat memainkan bacaan".
+let player = null;
+
 /**
  * Plays one ayah; resolves when it ends (or is stopped), rejects if it can't be played (an error
  * with isBlocked(err) when only autoplay was refused).
@@ -53,14 +58,20 @@ export function preloadAyah(s, a) {
 export function playAyah(s, a) {
   stopQari();
   const src = audioUrl(s, a);
-  const audio = next?.src === src ? next.audio : new Audio(src);
-  if (next?.src === src) next = null;
+  if (next?.src === src) next = null; // fetched ahead: the browser has it now
+  const audio = (player ??= new Audio());
   audio.preload = 'auto';
+  audio.src = src;
   current = audio;
   onChange(true);
   return new Promise((resolve, reject) => {
+    let settled = false;
     const done = (ok, err) => {
-      audio.onended = audio.onerror = null;
+      if (settled) return;
+      settled = true;
+      audio.removeEventListener('ended', ended);
+      audio.removeEventListener('error', failed);
+      audio.removeEventListener('stopped', stopped);
       if (current === audio) {
         current = null;
         onChange(false);
@@ -68,11 +79,14 @@ export function playAyah(s, a) {
       if (ok) resolve();
       else reject(err);
     };
-    audio.onended = () => { failures = 0; done(true); };
-    audio.onerror = () => { failures++; done(false, new Error('audio')); };
-    audio.addEventListener('stopped', () => done(true), { once: true });
+    const ended = () => { failures = 0; done(true); };
+    const failed = () => { failures++; done(false, new Error('audio')); };
+    const stopped = () => done(true);
+    audio.addEventListener('ended', ended);
+    audio.addEventListener('error', failed);
+    audio.addEventListener('stopped', stopped);
     // Only a file that couldn't be had counts towards turning the qari off (qariAvailable).
-    audio.play().catch((err) => { if (current === audio && !isBlocked(err)) failures++; done(false, err); });
+    audio.play().catch((err) => { if (!settled && !isBlocked(err)) failures++; done(false, err); });
   });
 }
 

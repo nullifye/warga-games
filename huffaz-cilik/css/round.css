@@ -39,8 +39,9 @@
 }
 
 .screen-game .hc-work {
-  padding-top: calc(var(--talk-h, 0px) + 8px);
-  scroll-padding-top: calc(var(--talk-h, 0px) + 8px);
+  /* Clear room under the teacher's bubble: what follows doesn't crowd it. */
+  padding-top: calc(var(--talk-h, 0px) + 16px);
+  scroll-padding-top: calc(var(--talk-h, 0px) + 16px);
 }
 
 /* Typing: the keyboard needs the room, so the class shrinks. */
@@ -92,17 +93,42 @@
   opacity: 0.75;
 }
 
-/* A question worth more (on meaning): a small gold tag over the question. */
+/* A question worth more (on meaning, or typed in Arabic): a small gold tag over its card. */
+.hc-q-worth[hidden] {
+  display: none;
+}
+
 .hc-q-worth {
-  justify-self: center;
+  display: block;
   width: fit-content;
-  margin: 0 auto 4px;
+  margin: 0 auto -4px;
   padding: 1px 10px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--hc-frame) 28%, transparent);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.02em;
+}
+
+/* Sambung Surah: the ayat already put together, fainter than the one to go on from. */
+.hc-q-ayah.past {
+  opacity: 0.55;
+  font-size: 0.9em;
+}
+
+/* Bilangan Ayat answered: the count, large, over the surah's ayat. */
+.hc-q-count {
+  margin: 2px 0 6px;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--hc-green-2, #1b5e4a);
+}
+
+/* Alone on the card (Bilangan Ayat): no line under it. */
+.hc-q-where:last-child {
+  margin-bottom: -4px;
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
 /* The surah and ayah a question is on: a strip across the top of the card, Rumi and Arabic. */
@@ -438,7 +464,7 @@
   gap: 6px;
 }
 
-.hc-type input {
+.hc-type :is(input, textarea) {
   width: 100%;
   min-height: 52px;
   padding: 8px 14px;
@@ -452,29 +478,38 @@
   text-align: center;
 }
 
-.hc-type input.ar {
+.hc-type :is(input, textarea).ar {
   font-family: var(--hc-ayah-font);
   font-size: 1.5rem;
   font-weight: 400;
   direction: rtl;
 }
 
-.hc-type input::placeholder {
+.hc-type :is(input, textarea)::placeholder {
   font-family: var(--font);
   font-size: 1.05rem;
   font-weight: 600;
 }
 
-.hc-type input.right {
+.hc-type :is(input, textarea).right {
   border-color: var(--ok);
 }
 
-.hc-type input.close {
+.hc-type :is(input, textarea).close {
   border-color: var(--gold);
 }
 
-.hc-type input.wrong {
+.hc-type :is(input, textarea).wrong {
   border-color: var(--bad);
+}
+
+/* A whole ayah typed: the words wrap (the box grows as they come), never scrolling sideways. */
+.hc-type textarea {
+  display: block;
+  min-height: 64px;
+  resize: none;
+  line-height: 1.7;
+  overflow-y: auto;
 }
 
 .hc-typed-words {
@@ -539,6 +574,11 @@
   padding: 0;
 }
 
+/* The last row: four hamza letters about a space bar as wide as a phone's. */
+.hc-kb.ar .key-space {
+  flex: 5 1 0;
+}
+
 /* Rumi's second row has ten keys too (the apostrophe at its end), so it is not set in either. */
 .hc-kb.latin .kb-row:nth-child(2) {
   padding: 0;
@@ -573,27 +613,26 @@
   flex: 1 1 0;
 }
 
-/* SEMAK and Padam, wider like the phone's enter and delete (as Duga Kata's TEKA). */
+/* Padam, wider like the phone's delete. */
 .hc-kb .key-wide {
   flex: 1.5 1 0;
-  /* "SEMAK" fits its key down to 320px-wide phones. */
+}
+
+/* The number pad's SEMAK, in the game's colour like a phone's accent enter key. */
+.hc-kb .key-enter {
+  background: var(--primary);
+  color: var(--primary-ink);
   font-size: clamp(0.62rem, 3vw, 0.85rem);
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
-.hc-kb .key-space {
-  flex: 3 1 0;
-}
-
-/* SEMAK in the game's colour, like the phone's accent enter key. */
-.hc-kb .key-enter {
-  background: var(--primary);
-  color: var(--primary-ink);
-}
-
 .hc-kb .key-enter.is-down {
   background: color-mix(in srgb, #000 22%, var(--primary));
+}
+
+.hc-kb .key-space {
+  flex: 3 1 0;
 }
 
 /* Langkau, then Semak or Seterusnya. Under the work and above the keyboard when typing. */
@@ -635,13 +674,9 @@
   height: 16px;
 }
 
-/* Typing: the keyboard has its own Semak key, so only a slim Langkau shows above it. */
+/* Typing: Langkau and Semak side by side, slim, above the keyboard. */
 .screen-game.typing .hc-foot {
   padding: 2px 0 6px;
-}
-
-.screen-game.typing #btn-check {
-  display: none;
 }
 
 /* The clock: a ring that empties, gold then red near the end. */

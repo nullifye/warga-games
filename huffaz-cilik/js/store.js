@@ -22,7 +22,7 @@ export function storeDel(key) { try { localStorage.removeItem(key); } catch { /*
 
 // Suasana starts off: a sound in the background is the player's (or the teacher's) choice to make,
 // not something an update turns on in a class. The teacher's murmur (voice) is on, with its own switch.
-export const settings = () => ({ sound: true, voice: true, ambience: false, guru: 'ustaz', level: 'mudah', micOk: false, meaning: false, ...storeGet(K.settings, {}) });
+export const settings = () => ({ sound: true, voice: true, guru: 'ustaz', level: 'mudah', micOk: false, meaning: false, ...storeGet(K.settings, {}) });
 export const saveSetting = (patch) => storeSet(K.settings, { ...settings(), ...patch });
 export const progress = () => storeGet(K.progress, {});
 export const stats = () => ({ played: 0, best: 0, ...storeGet(K.stats, {}) });

@@ -32,24 +32,16 @@ export const LINES = {
     'Cabaran Harian! Sepuluh soalan, satu cubaan sahaja. Bismillah.',
     'Soalan hari ini sama untuk semua orang. Bismillah, kita mulakan.',
   ],
-  ask: {
-    sambung: ['Cuba sambung ayat ini. Apa ayat seterusnya?', 'Selepas ayat ini, ayat apa pula?'],
-    dengar: ['Dengar baik-baik. Apa ayat seterusnya?', 'Cuba dengar, kemudian sambung ayatnya.'],
-    teka: ['Ayat ini dari surah mana?', 'Cuba teka, ini Surah apa?'],
-    isi: ['Ada satu perkataan hilang. Boleh lengkapkan?', 'Lengkapkan ayat ini ya.'],
-    susun: ['Perkataan ayat ini bercampur. Susun semula ya.', 'Cuba susun perkataannya mengikut ayat.'],
-    padan: ['Padankan setiap satu dengan pasangannya.', 'Cari pasangan masing-masing.'],
-    urutan: ['Surah mana dahulu dalam mushaf? Susun ikut urutan.', 'Susun surah ini dari awal ke akhir mushaf.'],
-    bilangan: ['Soalan mudah: Surah {surah} ada berapa ayat?', 'Berapa ayat dalam Surah {surah}?'],
-    maksud: ['Apa maksud ayat ini?', 'Cuba pilih maksud ayat ini.'],
-    tulis: ['Cuba tulis ayat seterusnya.', 'Tulis ayat itu dengan papan kekunci ya.'],
-  },
-  betul: ['MasyaAllah, tepat!', 'Betul! Bagus sekali.', 'Alhamdulillah, betul!', 'Hebat, ingatan yang kuat!'],
-  kombo: ['{n} betul berturut-turut! Teruskan!', 'MasyaAllah, {n} kali betul!'],
-  separa: ['Hampir betul! Sikit lagi.', 'Bagus, sebahagiannya betul.'],
-  salah: ['Tak apa, kita ulang sama-sama.', 'Belum tepat. Lihat jawapan yang betul ya.', 'Tak apa, cuba ingat lagi lain kali, insya-Allah.'],
-  cubaLagi: ['Cuba sekali lagi.', 'Hmm, fikir sekali lagi.'],
-  cepat: ['Cepat sikit…', 'Masa hampir habis!'],
+  // After an answer the teacher also says the line's opening aloud: a line that starts as one of
+  // the voiced phrases (audio/guru: "Syabas, kamu betul!", "Tahniah, kamu betul!", "Jawapan kamu
+  // betul!", "Cuba lagi, kamu boleh!", "Kamu boleh, cuba lagi!", "Sikit lagi, cuba lagi!") gets
+  // it, by its first word.
+  betul: ['Syabas, kamu betul! MasyaAllah.', 'Tahniah, kamu betul!', 'Jawapan kamu betul! Bagus sekali.'],
+  kombo: ['Syabas! {n} betul berturut-turut.', 'Tahniah! {n} kali betul, teruskan.'],
+  separa: ['Sikit lagi! Sebahagiannya betul.', 'Kamu boleh! Hampir betul.'],
+  salah: ['Cuba lagi, kamu boleh! Lihat jawapan yang betul ya.', 'Kamu boleh, cuba lagi! Kita ulang sama-sama.', 'Sikit lagi, cuba lagi! Ingat jawapan ini, insya-Allah.'],
+  cubaLagi: ['Cuba lagi, kamu boleh!', 'Sikit lagi, cuba lagi!'],
+  cepat: ['Cepat sikit…', 'Hampir habis!'], // short: a small bubble over the class's corner
   masaTamat: ['Masa tamat. Ini jawapannya.', 'Alamak, masa dah habis. Tengok jawapannya ya.'],
   sambung: [
     'Selamat kembali, {nama}! Kita sambung dengan soalan {n}.',

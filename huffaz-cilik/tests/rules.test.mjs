@@ -6,10 +6,10 @@ import {
   gradeFor, percent, partFor, timeLimit, timeBonus, combo, pointsFor, summary, MEANING_WEIGHT, weightOf, LEVEL_X, oralPercent,
   updateSurah, isHafal, starsFor, dueToday, updateStreak, streakNow, addDays, nameKey, judgeName, oralCovered, autoCap,
   MAX_EACH, MAX_POINTS, MAX_PER_SEC, BOARD_LIMITS, ROUND, LEVELS, FASTEST_S, SKIP_PART,
-  dailyLevel, DAILY_LEVELS, dueCount, roundX, scopeKey, FOCUS_X, REPEAT_X,
+  dailyLevel, DAILY_LEVELS, dueCount, roundX, scopeKey, FOCUS_X, REPEAT_X, drillX,
 } from '../js/rules.js';
 import { NAMES } from '../js/names.js';
-import { TYPES } from '../js/bank.js';
+import { TYPES, makeDrill, DRILLS, ORDER } from '../js/bank.js';
 
 test('the tahfiz grades and their stars', () => {
   assert.equal(gradeFor(100).name, 'Mumtaz');
@@ -296,8 +296,23 @@ test('questions on meaning are worth 15 marks and 1.5 times the points, never mo
   assert.equal(s.outOf, 25);
   assert.equal(s.pct, 60);
   assert.equal(pointsFor({ part: 1, level: 'sederhana', left: 0, limit: 20, streak: 1, weight: MEANING_WEIGHT }), 60);
-  // Asked only where the level's worth times the weight stays within Mahir's: the board limits hold.
-  for (const kind of ['maksud', 'padan']) for (const level of TYPES[kind].levels) {
-    assert.ok(LEVEL_X[level] * MEANING_WEIGHT <= LEVEL_X.mahir, `${kind} on ${level}`);
+  // Typed in Arabic: 15 marks too; a Rumi name or a number stays 10.
+  assert.equal(weightOf({ type: 'tulis', input: 'type', script: 'ar' }), MEANING_WEIGHT);
+  assert.equal(weightOf({ type: 'teka', input: 'type', script: 'latin' }), 1);
+  assert.equal(weightOf({ type: 'bilangan', input: 'type', script: 'digits' }), 1);
+  // On Mahir the points stay at Mahir's worth, so the board limits hold.
+  assert.equal(pointsFor({ part: 1, level: 'mahir', left: 0, limit: 20, streak: 1, weight: MEANING_WEIGHT }), 60);
+  for (const level of LEVELS) assert.ok(pointsFor({ part: 1, level, left: 1, limit: 1, streak: 9, x: 1.25, weight: MEANING_WEIGHT }) <= MAX_EACH, level);
+});
+
+test('a whole-surah drill earns at most a 10-question round on the board', () => {
+  assert.equal(drillX(4), 1);
+  assert.equal(drillX(40), 0.25);
+  // Every drill of every surah, every answer right, Mahir, the streak from the first: no clock.
+  for (const no of ORDER) for (const kind of Object.keys(DRILLS)) {
+    const qs = makeDrill({ seed: 1, level: 'mahir', no, kind });
+    const x = roundX({ scope: [no] }) * drillX(qs.length);
+    const best = qs.reduce((n, q, i) => n + pointsFor({ part: 1, level: 'mahir', left: 0, limit: 1, streak: i + 1, x, weight: weightOf(q) }), 0);
+    assert.ok(best <= MAX_POINTS, `${kind} ${no}: ${best}`);
   }
 });

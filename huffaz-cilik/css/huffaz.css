@@ -356,6 +356,74 @@ html.from-arked .profile-chip {
   margin-top: 6px;
 }
 
+/* The last seconds: a small comic bubble of its own, across the main bubble's bottom right corner
+   (clear of the teacher's face, and within the gap above the answers), its tail at its right,
+   up. The question stays in the main bubble. */
+.hc-hurry {
+  position: absolute;
+  right: 8px;
+  bottom: -14px; /* within the 16px gap above the answers (round.css .hc-work), tilted and pulsing */
+  z-index: 3;
+  margin: 0;
+  padding: 2px 10px;
+  background: #fff;
+  color: var(--bad);
+  border: 3px solid var(--hc-ink);
+  border-radius: 16px;
+  box-shadow: 2px 2px 0 var(--hc-ink);
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+  transform: rotate(-1deg);
+  animation: hc-hurry-in 0.25s ease-out, hc-hurry 0.8s ease-in-out 0.25s infinite alternate;
+}
+
+.hc-hurry[hidden] {
+  display: none;
+}
+
+.hc-hurry::before,
+.hc-hurry::after {
+  content: '';
+  position: absolute;
+  right: 16px;
+  border-style: solid;
+}
+
+.hc-hurry::before {
+  top: -12px;
+  border-width: 0 7px 12px 7px;
+  border-color: transparent transparent var(--hc-ink) transparent;
+}
+
+.hc-hurry::after {
+  top: -7px;
+  margin-right: 3px;
+  border-width: 0 4px 8px 4px;
+  border-color: transparent transparent #fff transparent;
+}
+
+@keyframes hc-hurry-in {
+  from { transform: scale(0.6) rotate(-1deg); opacity: 0; }
+}
+
+@keyframes hc-hurry {
+  to { transform: scale(1.04) rotate(-1deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hc-hurry { animation: none; }
+}
+
+/* Narrow phones: smaller, so it stays clear of the caption and the teacher. */
+@media (max-width: 360px) {
+  .hc-hurry {
+    right: 4px;
+    padding: 2px 8px;
+    font-size: 0.72rem;
+  }
+}
+
 .hc-say-extra .ayah-text {
   color: #24142b;
   font-size: 1.35rem;
@@ -865,9 +933,20 @@ grid-column: 1 / -1;
   height: 14px;
 }
 
-.hc-map-all svg {
-  width: 20px;
-  height: 20px;
+/* Ujian Juz: a written round over the whole Juz, a small labelled pill at the bar's right. */
+.hc-map-all {
+  justify-self: end;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 /* ---------- a surah's card ---------- */
@@ -988,6 +1067,53 @@ grid-column: 1 / -1;
   height: 24px;
 }
 
+/* The surah's drills: three buttons side by side under a heading. */
+.hc-drills {
+  margin-top: 14px;
+}
+
+.hc-drills-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  margin: 0 2px 8px;
+}
+
+.hc-drills-head small {
+  color: var(--ink-2);
+  font-size: 0.78rem;
+}
+
+.hc-drills-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.hc-drill {
+  display: grid;
+  gap: 2px;
+  padding: 12px 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font: inherit;
+  text-align: center;
+}
+
+.hc-drill b {
+  color: var(--hc-green-2);
+}
+
+.hc-drill small {
+  color: var(--ink-2);
+  font-size: 0.74rem;
+}
+
 /* ---------- reading a surah, and the oral test's text ---------- */
 .hc-read-tools {
   background: var(--surface);
@@ -1051,9 +1177,44 @@ grid-column: 1 / -1;
   text-align: center;
 }
 
-/* Cara Bermain: room between the credits and Faham! */
-#dlg-help .hc-credit {
-  margin-bottom: 16px;
+/* Cara Bermain: the title and Faham! stay put, only the list between them scrolls. Kept clear of
+   AppsWarga's status bar in its full screen. */
+#dlg-help[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  max-height: calc(100dvh - 32px - var(--appswarga-safe-top, 0px));
+  top: var(--appswarga-safe-top, 0px); /* centred in the room below the status bar */
+}
+
+#dlg-help h2 {
+  flex: none;
+  margin: 0;
+  padding: 20px 20px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.hc-help-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 20px 14px;
+}
+
+.hc-help-body .help-list {
+  margin-bottom: 12px;
+}
+
+#dlg-help .dialog-actions {
+  flex: none;
+  padding: 12px 20px 16px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+#dlg-help .dialog-actions .btn {
+  flex: 1;
 }
 
 /* ---------- Jeda ---------- */

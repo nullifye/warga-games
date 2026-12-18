@@ -26,15 +26,17 @@ export const LEVEL_X = { mudah: 1, sederhana: 2, mahir: 3 };
 export const MARKS_EACH = 10;
 
 /**
- * Questions on meaning (tafsir: Maksud Ayat, and Suai Padan of ayat with their meanings) are
- * worth more: 15 marks, not 10, as they ask for the ayah to be understood, not only remembered,
- * which is hard without some Arabic. Their points go up as much. They are asked on Mudah and
- * Sederhana only, so ×1.5 on Sederhana's ×2 is Mahir's ×3: no question earns more than before.
+ * The hard questions are worth more: 15 marks, not 10. Those on meaning (tafsir: Maksud Ayat, and
+ * Suai Padan of ayat with their meanings) ask for the ayah to be understood, not only remembered,
+ * which is hard without some Arabic; those typed in Arabic (a word, or a whole ayah) ask for it
+ * spelt from memory. Their points go up as much, up to Mahir's worth (pointsFor), so no question
+ * earns more than the board allows.
  */
 export const MEANING_WEIGHT = 1.5;
 export const isMeaning = (q) => q?.type === 'maksud' || Boolean(q?.meaning);
-export const weightOf = (q) => (isMeaning(q) ? MEANING_WEIGHT : 1);
-/** A question's full marks: 10, or 15 for a question on meaning. */
+export const isTypedArabic = (q) => q?.input === 'type' && q?.script === 'ar';
+export const weightOf = (q) => (isMeaning(q) || isTypedArabic(q) ? MEANING_WEIGHT : 1);
+/** A question's full marks: 10, or 15 for a hard one. */
 export const marksOf = (q) => MARKS_EACH * weightOf(q);
 
 /**
@@ -158,7 +160,7 @@ export function roundX({ scope, daily = false, review = false, playedToday = 0 }
  * game applies that), so the most a round can earn is unchanged.
  */
 export function pointsFor({ part, level, left, limit, streak, x = 1, weight = 1 }) {
-  const worth = MARKS_EACH * POINT_SCALE * (LEVEL_X[level] ?? 1) * weight;
+  const worth = MARKS_EACH * POINT_SCALE * Math.min(LEVEL_X.mahir, (LEVEL_X[level] ?? 1) * weight);
   if (part < 0) return Math.round(worth * part);
   if (part === 0) return 0;
   const bonus = part >= 1 ? timeBonus(left, limit, level) : 0;
@@ -177,6 +179,13 @@ export const MAX_POINTS = Array.from({ length: ROUND }, (_, i) => bestAt(i + 1))
 /** The most a second: one question's best in FASTEST_S, 195. The board's limit is 200. */
 export const MAX_PER_SEC = MAX_EACH / FASTEST_S;
 export const BOARD_LIMITS = { maxPoints: 1650, maxPerSec: 200 };
+
+/**
+ * A whole-surah drill (Latihan Seluruh Surah) counts on the board as one 10-question round: each
+ * question's points × ROUND ÷ the drill's questions (An-Naba' Sambung, 39, at about a quarter), so
+ * drilling a long surah isn't the way up the board. A drill of 10 or fewer is counted in full.
+ */
+export const drillX = (n) => Math.min(1, ROUND / Math.max(1, n));
 
 // ---------- the round ----------
 
