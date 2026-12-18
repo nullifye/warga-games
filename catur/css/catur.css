@@ -1,0 +1,214 @@
+/* Catur. Builds on ../shared/base.css, ../shared/puzzle-page.css (home, settings, result) and
+   ../shared/room.css (the online lobby); this file adds the pickers, the online games on home, and
+   the game screen: each side's strip (name, pieces taken, clock), the board (3D or Atas), the
+   moves and the actions. The game screen is a dark room whatever the theme, as the demo was. */
+
+/* ---------- home ---------- */
+.ct-stats { grid-template-columns: repeat(3, 1fr); }
+.ct-pick-row { padding: 12px 14px; display: grid; gap: 10px; border-bottom: 1px solid var(--track); }
+.ct-pick-row[hidden] { display: none; }
+.ct-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--track); }
+.ct-pick.two { grid-template-columns: repeat(2, 1fr); }
+.ct-pick button {
+  border: 0;
+  border-radius: 10px;
+  min-height: 40px;
+  padding: 6px 2px;
+  background: none;
+  color: var(--ink-2);
+  font-weight: 600;
+  font-size: 0.85rem;
+  transition: background 0.2s, color 0.2s;
+}
+.ct-pick button[aria-pressed='true'] { background: var(--key); color: var(--primary); box-shadow: var(--shadow); }
+.screen-home .switch-row[hidden], .screen-home .btn[hidden], .ct-resume[hidden], .ct-rooms[hidden] { display: none; }
+.ct-resume { margin: 14px 0 -4px; text-align: center; font-size: 0.82rem; font-weight: 600; color: var(--ink-2); }
+
+/* Online games this phone is in. */
+.ct-rooms { display: grid; gap: 8px; margin: 0 0 12px; }
+.ct-rooms h2 { margin: 0; font-size: 0.8rem; font-weight: 700; color: var(--ink-2); }
+.ct-room {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: left;
+  color: var(--ink);
+}
+.ct-room b { font-weight: 800; letter-spacing: 0.12em; }
+.ct-room small { color: var(--ink-2); flex: 1; }
+.ct-room .ct-go { color: var(--primary); font-weight: 700; font-size: 0.85rem; }
+
+/* The lobby's colour choice (inside the shared lobby card). */
+
+/* ---------- game ---------- */
+body[data-screen='game'] { background: #4e3c2e; }
+.screen-game {
+  --bg: #4e3c2e;
+  --surface: rgba(43, 31, 23, 0.82);
+  --surface-2: #3a2a1f;
+  --ink: #fbf3e6;
+  --ink-2: #e2d0b6;
+  --muted: #b9a284;
+  --line: rgba(250, 225, 190, 0.24);
+  --track: #3a2a1f;
+  --key: #4a3627;
+  /* The theme's purple clashes with the wood: buttons and highlights here are a warm gold. */
+  --primary: #e9b54f;
+  --primary-ink: #2b1f17;
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  color: var(--ink);
+  /* A warm wood-brown room, lighter in the middle where the board is. */
+  background: radial-gradient(120% 80% at 50% 45%, #6e5643 0%, #4e3c2e 75%);
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* The whole window, wider than the 520px #app column (as Karom): the board gets all of it;
+     the bar, the sides and the buttons stay in a column down the middle. */
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  padding-left: 0;
+  padding-right: 0;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+.screen-game > :not(.ct-stage) { width: 100%; max-width: 520px; margin-left: auto; margin-right: auto; }
+.screen-game > .bar { padding: 0 16px; }
+.screen-game > .ct-side, .screen-game > .ct-offer, .screen-game > .ct-moves, .screen-game > .ct-actions { width: calc(100% - 24px); }
+.screen-game .icon-btn { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line), var(--shadow); }
+.screen-game,
+.screen-game * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+.ct-bar-actions { grid-column: 3; justify-self: end; display: flex; gap: 8px; }
+.ct-view { font-weight: 800; font-size: 0.78rem; letter-spacing: 0.02em; }
+.ct-view svg { width: 22px; height: 22px; }
+.ct-view:not(.turned) svg, .ct-view.turned span { display: none; }
+
+/* Each side: a colour dot, the name and a note (whose turn, thinking, offline), the pieces taken, the clock. */
+.ct-side {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: box-shadow 0.2s;
+}
+.ct-side.on { box-shadow: inset 0 0 0 2px var(--gold); }
+.ct-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: #f4ebd9; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.ct-side[data-colour='b'] .ct-dot { background: #22262e; box-shadow: 0 0 0 1.5px #a5b0c4; }
+.ct-who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.ct-name { font-size: 0.9rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-note { font-size: 0.72rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-note.warn { color: #fca5a5; }
+.ct-taken { display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden; max-width: 42%; }
+.ct-taken svg { width: 17px; height: 17px; margin-right: -5px; flex: none; }
+.ct-taken b { margin-left: 8px; font-size: 0.75rem; color: var(--ink-2); }
+.ct-clock {
+  flex: none;
+  min-width: 68px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: #2b1f17;
+  color: var(--ink-2);
+  font: 800 1.05rem/1 var(--font);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.ct-clock[hidden] { display: none; }
+.ct-side.on .ct-clock { background: #f4ebd9; color: #14171d; }
+.ct-clock.low { background: #ef4444 !important; color: #fff !important; }
+
+.ct-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; }
+.ct-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+/* The Atas view: a square board, as big as the stage allows. */
+.ct-flat { position: absolute; inset: 0; display: grid; place-items: center; container-type: size; }
+.ct-grid {
+  /* Room round it for the frame (6 px of rings and the shadow), so no side is cut off. */
+  width: calc(min(100cqw, 100cqh) - 20px);
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr)); /* an empty rank keeps its height */
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 0 0 4px #6b3f26, 0 0 0 5.5px #d4af37, 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+.ct-sq { position: relative; padding: 0; border: 0; display: grid; place-items: center; touch-action: manipulation; }
+.ct-sq.light { background: #f3d6ad; }
+.ct-sq.dark { background: #c98a5c; }
+.ct-sq .ct-piece { width: 88%; height: 88%; position: relative; z-index: 1; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
+.ct-sq.last::before { content: ''; position: absolute; inset: 0; background: rgba(56, 189, 248, 0.38); }
+.ct-sq.check::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgba(239, 68, 68, 0.95) 0%, rgba(239, 68, 68, 0.55) 55%, transparent 80%); }
+.ct-sq.sel::before { content: ''; position: absolute; inset: 0; background: rgba(245, 158, 11, 0.6); }
+.ct-sq.dot::after { content: ''; position: absolute; width: 30%; height: 30%; border-radius: 50%; background: rgba(52, 211, 153, 0.9); z-index: 2; }
+.ct-sq.ring::after { content: ''; position: absolute; inset: 5%; border-radius: 50%; box-shadow: inset 0 0 0 4px rgba(248, 113, 113, 0.95); z-index: 2; }
+.ct-sq::before, .ct-sq::after { pointer-events: none; }
+/* a–h along the bottom row, 1–8 down the left column, in the other square colour. */
+.ct-coord { position: absolute; z-index: 3; font-size: clamp(0.5rem, 2.4cqw, 0.72rem); font-weight: 700; line-height: 1; pointer-events: none; }
+.ct-coord.f { right: 3px; bottom: 2px; }
+.ct-coord.r { left: 3px; top: 3px; }
+.ct-sq.light .ct-coord { color: #9a5f3a; }
+.ct-sq.dark .ct-coord { color: #fbe7c8; }
+
+/* The moves: one row, scrolling to the newest. */
+.ct-moves {
+  flex: none;
+  margin: 0;
+  padding: 6px 4px;
+  list-style: none;
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  min-height: 30px;
+}
+.ct-moves::-webkit-scrollbar { display: none; }
+.ct-moves li { flex: none; white-space: nowrap; }
+.ct-moves li i { font-style: normal; color: var(--muted); margin-right: 4px; }
+.ct-moves li span.now { color: var(--ink); font-weight: 700; }
+.ct-moves:empty::before { content: 'Belum ada langkah'; color: var(--muted); }
+
+.ct-actions { flex: none; display: flex; gap: 8px; }
+.ct-actions .btn { flex: 1; margin: 0; min-height: 44px; }
+.ct-actions .btn[hidden] { display: none; }
+.ct-resign { color: #f4a48c; }
+
+.ct-offer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 22%, var(--surface));
+  box-shadow: inset 0 0 0 1.5px var(--gold);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.ct-offer[hidden] { display: none; }
+.ct-offer span { flex: 1; }
+.ct-offer .btn { margin: 0; min-height: 38px; padding: 0 12px; }
+
+/* The promotion picker: four pieces to tap. */
+.ct-promo-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+.ct-promo-pick button { aspect-ratio: 1; padding: 6px; border: 0; border-radius: 14px; background: var(--track); display: grid; place-items: center; }
+.ct-promo-pick button:focus-visible { outline: 3px solid var(--primary); }
+.ct-promo-pick svg { width: 100%; height: 100%; }
+
+.ct-res-level { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .ct-side { transition: none; } }

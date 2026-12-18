@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Catur</title>
+  <meta name="description" content="Catur 3D: main dalam talian dengan rakan atau sesiapa sahaja, dengan jam, atau lawan AI.">
+  <meta name="theme-color" content="#7b1fa2">
+  <script src="../shared/theme-boot.js"></script>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../shared/base.css">
+  <link rel="stylesheet" href="../shared/puzzle-page.css">
+  <link rel="stylesheet" href="../shared/room.css">
+  <link rel="stylesheet" href="css/catur.css">
+  <!-- modulepreload:start (tools/preload.mjs) -->
+  <link rel="modulepreload" href="js/rules.js">
+  <link rel="modulepreload" href="vendor/chess.js">
+  <link rel="modulepreload" href="js/pieces.js">
+  <link rel="modulepreload" href="js/flat.js">
+  <link rel="modulepreload" href="js/sound.js">
+  <link rel="modulepreload" href="../shared/appswarga.js">
+  <link rel="modulepreload" href="../shared/touch-buttons.js">
+  <link rel="modulepreload" href="../shared/arked-link.js">
+  <link rel="modulepreload" href="../shared/profile.js">
+  <link rel="modulepreload" href="../shared/shared-store.js">
+  <link rel="modulepreload" href="../shared/profile-options.js">
+  <link rel="modulepreload" href="../shared/select.js">
+  <link rel="modulepreload" href="../shared/uuid.js">
+  <link rel="modulepreload" href="../shared/account.js">
+  <link rel="modulepreload" href="../shared/config.js">
+  <link rel="modulepreload" href="../shared/rng.js">
+  <link rel="modulepreload" href="../shared/leaderboard.js">
+  <link rel="modulepreload" href="../shared/board.js">
+  <link rel="modulepreload" href="../shared/reload.js">
+  <link rel="modulepreload" href="../shared/room.js">
+  <link rel="modulepreload" href="../shared/room-ui.js">
+  <!-- modulepreload:end -->
+  <script type="module" src="js/main.js"></script>
+</head>
+<body data-screen="home">
+  <div id="app">
+    <!-- Laman utama -->
+    <section id="screen-home" class="screen screen-home">
+      <header class="home-head">
+        <!-- Only when opened from Arked Warga (html.from-arked): back to the game hub. -->
+        <button type="button" class="icon-btn" id="btn-hub" aria-label="Kembali ke Arked Warga">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="profile-chip" id="profile-chip">
+          <span class="avatar" id="chip-avatar" aria-hidden="true">?</span>
+          <span class="chip-text">
+            <strong id="chip-name">Tetapkan profil</strong>
+            <small id="chip-meta">Nama, kategori &amp; kampus</small>
+          </span>
+        </button>
+        <div class="head-actions">
+          <button type="button" class="icon-btn" id="btn-help" aria-label="Cara bermain">?</button>
+          <!-- Only inside AppsWarga, unless opened from Arked Warga: leaves the webapp. -->
+          <button type="button" class="icon-btn" id="btn-close-app" aria-label="Tutup permainan">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="puzzle-brand">
+        <img src="icon.svg" alt="" width="84" height="84">
+        <h1>Catur</h1>
+        <p>Main dalam talian dengan rakan atau sesiapa sahaja, atau lawan AI.</p>
+      </div>
+
+      <dl class="puzzle-home-stats ct-stats">
+        <div><dt>Markah terbaik</dt><dd id="st-best">0</dd></div>
+        <div><dt>Menang AI</dt><dd id="st-won">0</dd></div>
+        <div><dt>Dimainkan</dt><dd id="st-played">0</dd></div>
+      </dl>
+
+      <!-- Online games this phone is in: tap to go back to one. -->
+      <div class="ct-rooms" id="my-rooms" hidden></div>
+
+      <div class="puzzle-settings" role="group" aria-label="Tetapan">
+        <div class="ct-pick-row">
+          <div class="switch-text"><strong id="mode-label">Lawan</strong><small id="mode-hint"></small></div>
+          <div class="ct-pick" role="group" aria-labelledby="mode-label">
+            <button type="button" data-mode="ai" aria-pressed="false">AI</button>
+            <button type="button" data-mode="duo" aria-pressed="false">2 Pemain</button>
+            <button type="button" data-mode="online" aria-pressed="true">Dalam Talian</button>
+          </div>
+        </div>
+        <div class="ct-pick-row" id="level-row">
+          <div class="switch-text"><strong id="level-label">Tahap AI</strong><small id="level-hint"></small></div>
+          <div class="ct-pick" role="group" aria-labelledby="level-label">
+            <button type="button" data-level="mudah" aria-pressed="false">Mudah</button>
+            <button type="button" data-level="sederhana" aria-pressed="true">Sederhana</button>
+            <button type="button" data-level="sukar" aria-pressed="false">Sukar</button>
+          </div>
+        </div>
+        <div class="ct-pick-row" id="colour-row">
+          <div class="switch-text"><strong id="colour-label">Buah anda</strong><small id="colour-hint">Putih bergerak dahulu</small></div>
+          <div class="ct-pick" role="group" aria-labelledby="colour-label">
+            <button type="button" data-colour="w" aria-pressed="true">Putih</button>
+            <button type="button" data-colour="b" aria-pressed="false">Hitam</button>
+            <button type="button" data-colour="rawak" aria-pressed="false">Rawak</button>
+          </div>
+        </div>
+        <div class="ct-pick-row">
+          <div class="switch-text"><strong id="view-label-set">Paparan</strong><small id="view-hint"></small></div>
+          <div class="ct-pick two" role="group" aria-labelledby="view-label-set">
+            <button type="button" data-view="3d" aria-pressed="true">3D</button>
+            <button type="button" data-view="atas" aria-pressed="false">Atas</button>
+          </div>
+        </div>
+        <button type="button" class="switch-row" id="set-flip" role="switch" aria-checked="false" hidden>
+          <span class="switch-text"><strong>Pusing papan</strong><small id="set-flip-hint"></small></span>
+          <span class="switch" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="switch-row" id="set-sound" role="switch" aria-checked="true">
+          <span class="switch-text"><strong>Bunyi</strong><small id="set-sound-hint">Kesan bunyi</small></span>
+          <span class="switch" aria-hidden="true"></span>
+        </button>
+        <!-- Only where the phone can vibrate for a web page (Android), or inside AppsWarga. -->
+        <button type="button" class="switch-row" id="set-buzz" role="switch" aria-checked="true" hidden>
+          <span class="switch-text"><strong>Getaran</strong><small id="set-buzz-hint"></small></span>
+          <span class="switch" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <p class="ct-resume" id="resume-hint" hidden></p>
+      <button type="button" class="btn btn-primary btn-wide" id="btn-play">Main</button>
+      <button type="button" class="btn btn-ghost btn-wide" id="btn-new" hidden>Permainan Baharu</button>
+      <button type="button" class="btn btn-ghost btn-wide" id="btn-board">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Papan Markah
+      </button>
+
+      <button type="button" class="app-version" id="btn-version" aria-label="Versi 1.0. Ketik untuk muat semula permainan.">Versi 1.0</button>
+    </section>
+
+    <!-- Dalam talian: the lobby (shared/room-ui.js) -->
+    <section id="screen-talian" class="screen screen-talian" hidden>
+      <header class="bar">
+        <button type="button" class="icon-btn" id="btn-talian-back" aria-label="Kembali ke laman utama">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="bar-mid"><span class="bar-title">Dalam Talian</span><span class="bar-sub" id="talian-sub"></span></div>
+        <button type="button" class="icon-btn" id="btn-talian-help" aria-label="Cara bermain">?</button>
+      </header>
+      <div id="lobby"></div>
+    </section>
+
+    <!-- Permainan -->
+    <section id="screen-game" class="screen screen-game" hidden>
+      <header class="bar">
+        <button type="button" class="icon-btn" id="btn-quit" aria-label="Kembali ke laman utama">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="bar-mid">
+          <span class="bar-title" id="game-title">Catur</span>
+          <span class="bar-sub" id="game-sub"></span>
+        </div>
+        <div class="ct-bar-actions">
+          <!-- 3D or Atas; once the 3D view has been dragged round it shows ↺, which puts it back. -->
+          <button type="button" class="icon-btn ct-view" id="btn-view" aria-label="Paparan dari atas"><span id="view-label">3D</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button type="button" class="icon-btn" id="btn-game-help" aria-label="Cara bermain">?</button>
+        </div>
+      </header>
+
+      <!-- The side at the top of the board (the opponent), the board, then the side at the bottom. -->
+      <div class="ct-side" id="side-top">
+        <i class="ct-dot" aria-hidden="true"></i>
+        <span class="ct-who"><b class="ct-name"></b><small class="ct-note"></small></span>
+        <span class="ct-taken" aria-label="Buah yang ditawan"></span>
+        <span class="ct-clock" hidden></span>
+      </div>
+      <div class="ct-stage" id="ct-stage"></div>
+      <div class="ct-side" id="side-bottom">
+        <i class="ct-dot" aria-hidden="true"></i>
+        <span class="ct-who"><b class="ct-name"></b><small class="ct-note"></small></span>
+        <span class="ct-taken" aria-label="Buah yang ditawan"></span>
+        <span class="ct-clock" hidden></span>
+      </div>
+
+      <!-- An offer from the other side (a draw), with its answers. -->
+      <div class="ct-offer" id="ct-offer" role="alert" hidden>
+        <span id="offer-text">Lawan menawarkan seri.</span>
+        <button type="button" class="btn btn-ghost" id="offer-no">Tolak</button>
+        <button type="button" class="btn btn-primary" id="offer-yes">Terima</button>
+      </div>
+      <ol class="ct-moves" id="ct-moves" aria-label="Langkah"></ol>
+      <div class="ct-actions" id="ct-actions">
+        <button type="button" class="btn btn-ghost" id="btn-undo" hidden>Undur</button>
+        <button type="button" class="btn btn-ghost" id="btn-draw" hidden>Tawar seri</button>
+        <button type="button" class="btn btn-ghost ct-resign" id="btn-resign" hidden>Menyerah</button>
+      </div>
+    </section>
+
+    <!-- Keputusan -->
+    <section id="screen-result" class="screen screen-result" hidden>
+      <header class="bar">
+        <button type="button" class="icon-btn" id="res-home" aria-label="Kembali ke laman utama">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </header>
+      <div class="puzzle-result">
+        <img class="res-icon" src="icon.svg" alt="" width="72" height="72">
+        <h2 id="res-title"></h2>
+        <p id="res-detail"></p>
+        <p class="ct-res-level" id="res-level"></p>
+        <div class="score" id="res-score"></div>
+        <p id="res-time"></p>
+        <div class="res-submit" id="res-submit" role="status"></div>
+        <div class="puzzle-actions">
+          <button type="button" class="btn btn-primary" id="res-again">Main Lagi</button>
+          <button type="button" class="btn btn-ghost" id="res-review">Lihat papan</button>
+          <button type="button" class="btn btn-ghost" id="res-board">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Papan Markah
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Papan markah -->
+    <section id="screen-board" class="screen screen-board" hidden>
+      <header class="bar">
+        <button type="button" class="icon-btn" id="btn-board-back" aria-label="Kembali">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="bar-mid"><span class="bar-title">Papan Markah</span><span class="bar-sub" id="board-sub"></span></div>
+        <button type="button" class="icon-btn" id="btn-board-refresh" aria-label="Muat semula">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </header>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="daily" aria-selected="true">Hari Ini</button>
+        <button type="button" role="tab" data-tab="alltime" aria-selected="false">Keseluruhan</button>
+        <button type="button" role="tab" data-tab="campus" aria-selected="false">Kampus</button>
+      </div>
+      <div class="lb-body" id="lb-body" role="tabpanel"></div>
+    </section>
+  </div>
+
+  <!-- Profil -->
+  <dialog id="dlg-profile" class="dialog">
+    <form id="profile-form" method="dialog" novalidate>
+      <h2>Profil Pemain</h2>
+      <p class="muted">Digunakan dalam semua permainan dan papan markah.</p>
+      <label class="field">
+        <span>Nama panggilan</span>
+        <input id="pf-name" name="nickname" maxlength="20" required autocomplete="nickname" placeholder="cth. Siti_FSKM">
+      </label>
+      <label class="field">
+        <span>Kategori</span>
+        <span class="select-wrap"><select id="pf-type" name="user_type" required aria-describedby="pf-type-hint"></select></span>
+        <small class="field-hint" id="pf-type-hint" hidden></small>
+      </label>
+      <label class="field">
+        <span>Kampus</span>
+        <span class="select-wrap"><select id="pf-campus" name="campus" required></select></span>
+      </label>
+      <p class="form-error" id="pf-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="pf-cancel">Batal</button>
+        <button type="submit" class="btn btn-primary">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Cara bermain -->
+  <dialog id="dlg-help" class="dialog">
+    <h2 tabindex="-1" autofocus>Cara Bermain</h2>
+    <ol class="help-list">
+      <li><b>Ketik buah</b> anda, kemudian <b>ketik petak</b> bertitik hijau untuk bergerak. Bulatan merah: boleh tawan.</li>
+      <li><b>Checkmate</b> raja lawan (terkepung, tidak boleh lari) untuk menang. Buntu, ulangan tiga kali dan 50 langkah tanpa tawan atau bidak bergerak: <b>seri</b>.</li>
+      <li><b>Dalam Talian</b>: <b>Cari lawan</b> untuk bertemu sesiapa yang sedang mencari (jam 10+5), atau <b>Ajak rakan</b>: dapatkan kod bilik dan kongsi dengannya.</li>
+      <li><b>Jam catur</b> (cth. 10+5): 10 minit seorang, +5 saat setiap langkah. <b>Setiap langkah</b>: 30 atau 60 saat bagi setiap langkah. Masa habis: <b>kalah</b>.</li>
+      <li>Lawan AI: menang dapat 300, 600 atau 1,000 mata ikut tahap, <b>+500</b> jika menang dalam 20 langkah. Seri dapat satu pertiga.</li>
+      <li>3D: <b>seret</b> untuk pusing papan, <b>cubit</b> atau roda tetikus untuk zum. ↺ pulihkan.</li>
+    </ol>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-primary" id="help-close">Faham!</button>
+    </div>
+  </dialog>
+
+  <!-- A pawn reaching the last row: what it becomes. -->
+  <dialog id="dlg-promo" class="dialog ct-promo" aria-labelledby="promo-title">
+    <h2 id="promo-title">Naikkan bidak kepada</h2>
+    <div class="ct-promo-pick" id="promo-pick"></div>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-ghost" id="promo-cancel">Batal</button>
+    </div>
+  </dialog>
+
+  <!-- A yes / no question (resign, a new game over a saved one). -->
+  <dialog id="dlg-confirm" class="dialog">
+    <h2 id="confirm-title"></h2>
+    <p class="muted" id="confirm-text"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-ghost" id="confirm-no">Batal</button>
+      <button type="button" class="btn btn-primary" id="confirm-yes">Ya</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
