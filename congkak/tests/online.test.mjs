@@ -81,4 +81,7 @@ test('the result at the end, and the play time stays within the room\'s 60 s', (
   const many = Array.from({ length: 400 }, () => ({ type: 'drop' }));
   assert.equal(playTime(many), 60000);
   assert.ok(playTime([{ type: 'pickup' }, { type: 'drop' }]) < 3000);
+  // Online sows twice as fast: about half the time to wait.
+  const some = Array.from({ length: 20 }, () => ({ type: 'drop' }));
+  assert.ok(playTime(some, 2) < playTime(some) * 0.6);
 });
