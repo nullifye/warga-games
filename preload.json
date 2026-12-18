@@ -185,10 +185,12 @@
       "congkak/",
       "shared/base.css",
       "shared/puzzle-page.css",
+      "shared/room.css",
       "congkak/css/congkak.css",
       "shared/theme-boot.js",
       "congkak/js/main.js",
       "congkak/js/rules.js",
+      "congkak/js/online.js",
       "congkak/js/sound.js",
       "shared/appswarga.js",
       "shared/touch-buttons.js",
@@ -203,7 +205,9 @@
       "shared/rng.js",
       "shared/leaderboard.js",
       "shared/board.js",
-      "shared/reload.js"
+      "shared/reload.js",
+      "shared/room.js",
+      "shared/room-ui.js"
     ],
     "9balls": [
       "9balls/",

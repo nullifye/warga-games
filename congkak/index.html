@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Congkak</title>
-  <meta name="description" content="Congkak 3D: agih guli, tembak lubang lawan dan kumpul guli terbanyak di rumah anda. Lawan AI.">
+  <meta name="description" content="Congkak 3D: agih guli, tembak lubang lawan dan kumpul guli terbanyak di rumah anda. Lawan AI atau rakan dalam talian.">
   <meta name="theme-color" content="#7b1fa2">
   <script src="../shared/theme-boot.js"></script>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -13,9 +13,11 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="../shared/base.css">
   <link rel="stylesheet" href="../shared/puzzle-page.css">
+  <link rel="stylesheet" href="../shared/room.css">
   <link rel="stylesheet" href="css/congkak.css">
   <!-- modulepreload:start (tools/preload.mjs) -->
   <link rel="modulepreload" href="js/rules.js">
+  <link rel="modulepreload" href="js/online.js">
   <link rel="modulepreload" href="js/sound.js">
   <link rel="modulepreload" href="../shared/appswarga.js">
   <link rel="modulepreload" href="../shared/touch-buttons.js">
@@ -31,6 +33,8 @@
   <link rel="modulepreload" href="../shared/leaderboard.js">
   <link rel="modulepreload" href="../shared/board.js">
   <link rel="modulepreload" href="../shared/reload.js">
+  <link rel="modulepreload" href="../shared/room.js">
+  <link rel="modulepreload" href="../shared/room-ui.js">
   <!-- modulepreload:end -->
   <script type="module" src="js/main.js"></script>
 </head>
@@ -71,8 +75,21 @@
         <div><dt>Dimainkan</dt><dd id="st-played">0</dd></div>
       </dl>
 
+      <!-- Online games this phone is in: tap to go back to one. -->
+      <div class="cg-rooms" id="my-rooms" hidden></div>
+
       <div class="puzzle-settings" role="group" aria-label="Tetapan">
         <div class="cg-level-row">
+          <div class="switch-text">
+            <strong id="mode-label">Lawan</strong>
+            <small id="mode-hint"></small>
+          </div>
+          <div class="cg-levels cg-modes" role="group" aria-labelledby="mode-label">
+            <button type="button" data-mode="ai" aria-pressed="true">AI</button>
+            <button type="button" data-mode="online" aria-pressed="false">Dalam Talian</button>
+          </div>
+        </div>
+        <div class="cg-level-row" id="level-row">
           <div class="switch-text">
             <strong id="level-label">Tahap AI</strong>
             <small id="level-hint"></small>
@@ -104,7 +121,19 @@
         Papan Markah
       </button>
 
-      <button type="button" class="app-version" id="btn-version" aria-label="Versi 1.5. Ketik untuk muat semula permainan.">Versi 1.5</button>
+      <button type="button" class="app-version" id="btn-version" aria-label="Versi 1.6. Ketik untuk muat semula permainan.">Versi 1.6</button>
+    </section>
+
+    <!-- Dalam talian: the lobby (shared/room-ui.js) -->
+    <section id="screen-talian" class="screen screen-talian" hidden>
+      <header class="bar">
+        <button type="button" class="icon-btn" id="btn-talian-back" aria-label="Kembali ke laman utama">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="bar-mid"><span class="bar-title">Dalam Talian</span><span class="bar-sub" id="talian-sub"></span></div>
+        <button type="button" class="icon-btn" id="btn-talian-help" aria-label="Cara bermain">?</button>
+      </header>
+      <div id="lobby"></div>
     </section>
 
     <!-- Permainan -->
@@ -119,7 +148,7 @@
         </div>
         <button type="button" class="icon-btn" id="btn-game-help" aria-label="Cara bermain">?</button>
       </header>
-      <p class="cg-status" id="game-status" role="status"></p>
+      <p class="cg-status" id="game-status" role="status"><span id="game-status-text"></span><span class="cg-clock" id="game-clock" hidden></span></p>
       <!-- The 3D board (js/scene.js) and the counts over it. -->
       <div class="cg-stage" id="cg-stage"></div>
     </section>
@@ -203,9 +232,10 @@
     <div class="cg-osom-arena" id="osom-arena" aria-hidden="true">
       <div class="cg-osom-side you" id="osom-side-you"><span class="cg-osom-hand" id="osom-you">✊</span><b>Anda</b></div>
       <span class="cg-osom-vs">VS</span>
-      <div class="cg-osom-side ai" id="osom-side-ai"><span class="cg-osom-hand" id="osom-ai">✊</span><b>AI</b></div>
+      <div class="cg-osom-side ai" id="osom-side-ai"><span class="cg-osom-hand" id="osom-ai">✊</span><b id="osom-them">AI</b></div>
     </div>
     <p class="cg-osom-result" id="osom-result" role="status"></p>
+    <p class="cg-osom-time" id="osom-time" hidden></p>
     <div class="cg-osom-choices" id="osom-choices">
       <button type="button" data-osom="batu" aria-pressed="false"><span aria-hidden="true">✊</span>Batu</button>
       <button type="button" data-osom="gunting" aria-pressed="false"><span aria-hidden="true">✌️</span>Gunting</button>
@@ -225,9 +255,20 @@
       <li>Di lubang <b>kosong anda</b>: <b>tembak</b> guli lubang lawan di depannya.</li>
       <li>Tamat apabila satu baris kosong. Rumah paling banyak guli <b>menang</b>.</li>
       <li>Leret skrin atau tekan anak panah untuk tukar pandangan.</li>
+      <li><b>Dalam Talian</b>: <b>Cari lawan</b> (30 saat setiap langkah), atau <b>Ajak rakan</b> dengan kod bilik. Kedua-dua pemain osom di telefon masing-masing; masa langkah bermula selepas guli habis diagih. Tidak direkodkan di papan markah.</li>
     </ol>
     <div class="dialog-actions">
       <button type="button" class="btn btn-primary" id="help-close">Faham!</button>
+    </div>
+  </dialog>
+
+  <!-- A yes / no question (leaving an online game). -->
+  <dialog id="dlg-confirm" class="dialog">
+    <h2 id="confirm-title"></h2>
+    <p class="muted" id="confirm-text"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-ghost" id="confirm-no">Batal</button>
+      <button type="button" class="btn btn-primary" id="confirm-yes">Ya</button>
     </div>
   </dialog>
 

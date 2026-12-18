@@ -1035,6 +1035,11 @@ export function createScene(stage, { onPitTap, sound = () => {}, topInset = () =
       else updateCounts(want);
     },
     setSpeed(s) { speed = s; },
+    /** The stores' names: the near one's player and the far one's ("Rumah anda", "Rumah AI"). */
+    setNames(near, far) {
+      storeName[0].textContent = `Rumah ${near}`;
+      storeName[1].textContent = `Rumah ${far}`;
+    },
     abort() { generation++; },
     /** Turns the view by `dYaw` (round the board) and `dPitch` (higher or lower), in radians. */
     turnView,

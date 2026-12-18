@@ -17,6 +17,10 @@
 //   lobby.showWaiting({ code, link, quick, timer });  lobby.showLobby();
 //   lobby.busy('Mencari…') / lobby.busy(false);  lobby.error('…');
 //
+// quickFact: the last line of the quick-match facts, after Lawan and Masa: how the game sets
+// the players apart (default Catur's { icon: 'warna', label: 'Warna', value: 'Rawak' }; Congkak:
+// { icon: 'mula', label: 'Mula', value: 'Osom' }).
+//
 // timers: [{ group: 'Jam catur', name: 'Biasa', timer: { kind, … } }, …]: a group is a kind of
 // timer (one choice of kind, then its presets); name is optional (shown over the short label).
 import { timerLabel, timerLong, cleanCode } from './room.js';
@@ -35,6 +39,7 @@ const FACT_ICONS = {
   lawan: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3.2 2.5-5.6 5.5-5.6s5.5 2.4 5.5 5.6"/><circle cx="16.5" cy="9" r="2.6"/><path d="M15.6 14.1c2.8-.3 5 1.8 5 4.9"/>',
   masa: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.3v4l2.6 1.6M10 3h4"/>',
   warna: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
+  mula: '<path d="M6 21V4M6 4.5h11l-2.5 4 2.5 4H6"/>',
 };
 const factIcon = (kind) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${FACT_ICONS[kind] ?? FACT_ICONS.warna}</svg>`;
 function fact(kind, label) {
@@ -74,7 +79,7 @@ function segmented(label, items, onPick) {
 }
 
 export function mountLobby(root, {
-  timers = [], timer = null, quickTimer = null, path = 'quick', roomChoices = [], roomOptions = null, options = null, stats = null,
+  timers = [], timer = null, quickTimer = null, path = 'quick', roomChoices = [], roomOptions = null, options = null, stats = null, quickFact = null,
   onQuick = () => {}, onCreate = () => {}, onJoin = () => {}, onCancel = () => {}, onTimer = () => {}, onPath = () => {},
 } = {}) {
   roomOptions ??= options; // the older name
@@ -96,9 +101,10 @@ export function mountLobby(root, {
   const wayHint = el('p', 'rm-hint');
   // Cari lawan with one timer for everyone: what the game will be, as three short facts.
   const facts = el('div', 'rm-facts');
-  const fWho = fact('lawan', 'Lawan'), fTime = fact('masa', 'Masa'), fColour = fact('warna', 'Warna');
+  const qf = { icon: 'warna', label: 'Warna', value: 'Rawak', ...quickFact };
+  const fWho = fact('lawan', 'Lawan'), fTime = fact('masa', 'Masa'), fColour = fact(qf.icon, qf.label);
   fWho.value.textContent = 'Sesiapa yang mencari';
-  fColour.value.textContent = 'Rawak';
+  fColour.value.textContent = qf.value;
   facts.append(fWho.row, fTime.row, fColour.row);
 
   const kinds = segmented('Jenis had masa', groups.map((g) => [g, g]), (g) => {

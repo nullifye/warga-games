@@ -61,7 +61,7 @@ modules import only from `shared/`, so a game on another host can copy the folde
 | `board.js` | Papan Markah, the same in every game: tabs, loading, empty and error states; always opens on Hari Ini |
 | `leaderboard.js` | `arked_record` / `arked_top` / `arked_campus_rank` and the board lists; rounds kept until sent (`recordRound` rejects with code `queued` when one will go again by itself; `queueRound` + `flushRounds` + `onRound` for a game that follows them itself, as Hikayat Warga does) |
 | `rng.js` | Seeded PRNG, shuffle and Malaysia-time dates, for daily puzzles everyone shares |
-| `room.js` | Online rooms for any turn-based game: create, join by code or link (`?bilik=`), quick match, moves, offers, rematch, clocks (`supabase/rooms.sql` on the hub). Realtime nudges, with polling when they can't come. Live counts for the lobby |
+| `room.js` | Online rooms for any turn-based game: create, join by code or link (`?bilik=`), quick match, moves, offers, rematch, clocks (`supabase/rooms.sql` on the hub). Realtime nudges, with polling when they can't come. Live counts for the lobby. Who starts, per game: seat 0, random, osom or a coin toss; a move's replay grace |
 | `room-ui.js`, `room.css` | The online lobby: first Cari lawan or Ajak rakan, then the timer (its kind, then a preset) and, for a room, the game's own choices; a code to type; the waiting card with Kongsi / Salin / Batal |
 | `vendor/realtime.es.js` | `@supabase/realtime-js` 2.120.1 as one ES module (MIT, `REALTIME-LICENSE`), loaded only when a room is entered |
 | `base.css` | Tokens, buttons, header, top bar, leaderboard, dialogs, dropdown, toast |
@@ -358,6 +358,17 @@ A three-lane voxel runner through UiTM Shah Alam (Three.js 0.170.0, vendored in
   off the board; the marbles in hand show under the status line. Swipe or the arrow keys turn
   the view (kept between games); ↺ or 0 puts it back. Settings: AI level, camera follow, fast
   sowing, sound.
+- **Dalam Talian** (the kit's `room.js` and lobby; `congkak/js/online.js`, unit-tested): **Cari
+  lawan** pairs anyone searching on 30 s a move; **Ajak rakan** gives a code and a link and lets
+  the maker choose 30 s or 60 s a move. Who starts is an osom on both phones (`start: 'osom'`):
+  each pick stays hidden on the server until both are in, a tie goes again, and a seat that
+  doesn't pick in time is given a hand at random. Seat 0 is the rules' near side; seat 1 sees the
+  board mirrored (hole i ↔ (i + 7) % 14, the stores swapped), which sows exactly the same, so each
+  player's own row is nearest. A move is the hole (0–13), the state the board as JSON; every room
+  is replayed and checked. The next turn's 30 s start after the sowing has played out (the
+  mover's estimate, `playTime`, sent as the move's grace), and a slow phone still playing it out
+  jumps to the end when its own turn begins. ‹ asks, then resigns; Back leaves the game going,
+  listed on home to go back to. Main Semula is a rematch with a new osom. Not scored.
 
 ## 9-Ball
 
