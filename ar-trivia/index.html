@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ms" data-game="ar-trivia">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c221e">
+  <title>Jejak Warga AR</title>
+  <link rel="stylesheet" href="../shared/base.css">
+  <style>
+    :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #0c221e; color: #fff8e6; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; overscroll-behavior: none; background: #0c221e; color: #fff8e6; }
+    h1, h2, h3, p { margin: 0; }
+    button { font: inherit; font-weight: 700; min-height: 44px; border: 1px solid transparent; border-radius: .75rem; padding: .55rem .85rem; background: #e4f49b; color: #14251a; cursor: pointer; touch-action: manipulation; }
+    button.secondary { color: #fff8e6; background: #213b33; border-color: #648478; }
+    button:disabled { opacity: .55; cursor: default; }
+    :focus-visible { outline: 3px solid #ffcb70; outline-offset: 3px; }
+    #app { min-height: 100dvh; --surface: #18342d; --surface-2: #223c35; --ink: #fff8e6; --ink-2: #e4f49b;
+      --line: #648478; --muted: #c2d4c7; --track: #233c32; --key: #426852; }
+    #board .tabs { grid-template-columns: repeat(2, 1fr); }
+    #board .tabs::before { width: calc((100% - 12px) / 2); }
+    .home { max-width: 43rem; margin: auto; padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+    .top, .actions { display: flex; gap: .55rem; flex-wrap: wrap; align-items: center; }
+    .menu-tabs { margin-top: 1rem; }
+    .menu-tabs button[aria-pressed="true"] { border-color: #e4f49b; }
+    #daily-menu { margin: .8rem 0 1rem; }
+    .top { justify-content: space-between; margin-bottom: 1.35rem; }
+    h1 { font-size: clamp(2.25rem, 9vw, 4rem); line-height: .97; letter-spacing: -.055em; margin-bottom: .75rem; }
+    h2 { font-size: 1.25rem; }
+    .muted { color: #c2d4c7; }
+    .cards { display: grid; gap: .55rem; padding: 0; list-style: none; margin: .8rem 0 1rem; }
+    .mission, .collection-card { width: 100%; text-align: left; color: inherit; border: 1px solid #45645a; border-radius: .9rem; background: #18342d; padding: .65rem .85rem; }
+    .mission { display: grid; grid-template-columns: 2rem 1fr auto; align-items: center; gap: .55rem; }
+    .mission[aria-pressed="true"] { border-color: #e4f49b; box-shadow: inset 0 0 0 1px #e4f49b; }
+    .mission small, .collection-card small { color: #c2d4c7; display: block; }
+    .symbol { display: grid; place-items: center; background: #33584b; border-radius: .55rem; min-height: 2rem; font-size: 1.25rem; }
+    .panel { border: 1px solid #648478; border-radius: 1rem; padding: .85rem; background: #142d26f5; display: grid; gap: .65rem; }
+    .notice { margin-top: .8rem; color: #ffda8b; }
+    #encounter { position: fixed; inset: 0; overflow: hidden; }
+    #stage { position: absolute; inset: 0; touch-action: none; overflow: hidden; background: radial-gradient(ellipse at center, #476952, #142d27 75%); }
+    #stage video, #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #stage video { object-fit: cover; pointer-events: none; }
+    #encounter[data-mode="xr"] #stage { background: transparent; }
+    #encounter[data-mode="xr"] #stage canvas { visibility: hidden; }
+    #app:xr-overlay, #app:fullscreen { background: transparent; }
+    .hud, .bottom { position: absolute; left: max(.65rem, env(safe-area-inset-left)); right: max(.65rem, env(safe-area-inset-right)); display: grid; gap: .35rem; pointer-events: none; }
+    .hud { top: max(.55rem, env(safe-area-inset-top)); justify-items: start; }
+    .bottom { bottom: max(.55rem, env(safe-area-inset-bottom)); justify-items: center; text-align: center; }
+    .hud button, .bottom button { pointer-events: auto; }
+    .badge, #guidance { padding: .4rem .65rem; border-radius: .65rem; background: #122a24ed; }
+    #guidance { max-width: 29rem; }
+    #feedback { color: #ffda8b; font-weight: 650; }
+    #direction-hint { position: absolute; z-index: 1; pointer-events: none; padding: .36rem .55rem; border-radius: .65rem; background: #122a24ed; font-weight: 700; font-size: .85rem; }
+    #direction-hint[data-side="left"] { left: max(.45rem, env(safe-area-inset-left)); top: 46%; }
+    #direction-hint[data-side="right"] { right: max(.45rem, env(safe-area-inset-right)); top: 46%; }
+    #direction-hint[data-side="up"] { left: 50%; top: max(8rem, env(safe-area-inset-top)); translate: -50%; }
+    #direction-hint[data-side="down"] { left: 50%; bottom: max(6rem, env(safe-area-inset-bottom)); translate: -50%; }
+    .challenge { position: absolute; z-index: 2; left: 50%; bottom: max(.65rem, env(safe-area-inset-bottom)); translate: -50%;
+      width: min(30rem, calc(100% - 1.3rem)); max-height: calc(100% - 4.9rem - env(safe-area-inset-top)); overflow: auto; overscroll-behavior: contain; }
+    .challenge-art { position: relative; width: 100%; aspect-ratio: 2.54; isolation: isolate; }
+    .challenge-art canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #question-stage:not([hidden]) { min-height: 7.2rem; aspect-ratio: auto; }
+    #question-stage:not([hidden]) canvas { position: absolute; z-index: -1; inset: 0; }
+    #question-stage:not([hidden]) #question { display: grid; min-height: 7.2rem; place-items: center; padding: .95rem 13%; text-align: center; font-size: clamp(1rem, 4.2vw, 1.25rem); }
+    #question-stage[data-paper="true"] { color: #172d32; background: #ffdda5; border-radius: .65rem; }
+    #question-stage[data-paper="false"] { background: #152e3b; border-radius: .65rem; }
+    #question-stage[data-daily="true"] { aspect-ratio: auto; }
+    #question-stage[data-daily="true"] #question { display: block; min-height: 0; padding: 0; text-align: left; }
+    #answers, #mini-actions { display: grid; gap: .4rem; }
+    #answers button { text-align: left; }
+    #mini-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #mini-actions[data-kind="memory"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #mini-actions .flashing:disabled { opacity: 1; }
+    #mini-actions [aria-pressed="true"], #mini-actions .flashing { border-color: #ffcf74; box-shadow: inset 0 0 0 2px #ffcf74; }
+    #mini-projection { position: absolute; top: 43%; left: 3%; width: 61%; pointer-events: none; text-align: center; font-weight: 750; }
+    #encounter:has(.challenge:not([hidden])) .bottom { visibility: hidden; }
+    #reward { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: min(90%, 24rem); text-align: center; }
+    #reward-symbol { font-size: 2.8rem; }
+    @media (orientation: landscape) and (max-height: 520px) {
+      .hud { max-width: 36%; }
+      .bottom { justify-items: end; }
+      #guidance { max-width: min(36vw, 19rem); }
+      .cards { grid-template-columns: 1fr 1fr; }
+      .challenge { left: auto; right: max(.65rem, env(safe-area-inset-right)); translate: none; width: min(55vw, 32rem); }
+      .challenge-art { max-height: 8.5rem; }
+    }
+    html.aw-close-visible .home { padding-top: max(3.5rem, env(safe-area-inset-top)); }
+    html.aw-close-visible .hud { top: max(3.5rem, env(safe-area-inset-top)); }
+  </style>
+  <script type="module" src="./game.js"></script>
+</head>
+<body>
+  <main id="app">
+    <section id="home" class="home" aria-labelledby="title">
+      <div class="top">
+        <button type="button" id="exit" class="secondary" hidden></button>
+        <button type="button" id="open-collection" class="secondary">Koleksi Warga <span id="count">Utama 0/6 · Bonus 0/2</span></button>
+      </div>
+      <h1 id="title">Jejak Warga AR</h1>
+      <p class="muted">Kejar maskot, baling bola tangkap, kemudian lulus cabaran.</p>
+      <nav class="actions menu-tabs" aria-label="Jenis misi">
+        <button type="button" id="tab-campaign" class="secondary" aria-pressed="true">Kempen</button>
+        <button type="button" id="tab-daily" class="secondary" aria-pressed="false">Misi Harian</button>
+      </nav>
+      <div id="daily-menu" class="panel" hidden>
+        <p id="daily-summary" role="status"></p>
+        <p class="muted">3 pusingan · sekitar 2–3 minit. Dapat 80 mata setiap pusingan dan 20 bonus jika balingan serta jawapan pertama berjaya.</p>
+        <div class="actions">
+          <button type="button" id="profile-chip" class="profile-chip"><span id="chip-avatar" class="avatar" aria-hidden="true">?</span><span class="chip-text"><strong id="chip-name">Tetapkan profil</strong><small id="chip-meta"></small></span></button>
+          <button type="button" id="open-board" class="secondary">Papan Markah</button>
+        </div>
+      </div>
+      <ul id="missions" class="cards" aria-label="Misi"></ul>
+      <div class="panel">
+        <p id="mission-instruction"></p>
+        <div class="actions">
+          <button type="button" id="open-camera">Main dengan Kamera</button>
+          <button type="button" id="open-spatial" class="secondary">AR Ruang</button>
+          <button type="button" id="no-camera" class="secondary">Main Tanpa Kamera</button>
+        </div>
+      </div>
+      <p id="notice" class="notice" role="status" hidden></p>
+    </section>
+    <section id="collection" class="home" aria-labelledby="collection-title" hidden>
+      <div class="top"><button type="button" id="collection-back" class="secondary">‹ Menu Misi</button></div>
+      <h2 id="collection-title" tabindex="-1">Koleksi Warga</h2>
+      <ul id="collection-cards" class="cards"></ul>
+    </section>
+    <section id="encounter" aria-label="Cabaran tangkapan" hidden>
+      <div id="stage" aria-hidden="true"></div>
+      <div class="hud">
+        <div class="actions">
+          <button type="button" id="stop" class="secondary">‹ Menu Misi</button>
+          <button type="button" id="skip-ar" class="secondary" hidden>Main Tanpa Kamera</button>
+        </div>
+        <p id="mode" class="badge"></p>
+        <p id="round-status" class="badge" role="status"></p>
+        <p id="look-tip" class="badge"></p>
+        <p id="tracking-status" class="badge" role="status" hidden></p>
+      </div>
+      <div class="bottom">
+        <div id="guidance"><p id="instruction" role="status" tabindex="-1"></p><p id="feedback" role="status"></p></div>
+      </div>
+      <p id="direction-hint" role="status" hidden></p>
+      <section id="quiz" class="panel challenge" aria-labelledby="question" hidden>
+        <p><strong id="quiz-kind">Jawab kuiz</strong></p>
+        <div id="question-stage" class="challenge-art"><h2 id="question" tabindex="-1"></h2></div>
+        <p id="sequence" class="muted" hidden></p>
+        <div id="answers"></div>
+      </section>
+      <section id="mini" class="panel challenge" aria-labelledby="mini-title" hidden>
+        <h2 id="mini-title" tabindex="-1"></h2>
+        <p id="mini-help"></p>
+        <div id="mini-stage" class="challenge-art">
+          <p id="mini-projection" hidden>DEWAN KONVOKESYEN</p>
+        </div>
+        <div id="mini-actions"></div>
+      </section>
+      <section id="finale" class="panel challenge" aria-labelledby="finale-title" hidden>
+        <h2 id="finale-title">Pentas konvokesyen siap</h2>
+        <div id="finale-stage" class="challenge-art"></div>
+      </section>
+      <section id="reward" class="panel" aria-labelledby="reward-title" hidden>
+        <div id="reward-symbol" aria-hidden="true"></div>
+        <h2 id="reward-title" tabindex="-1"></h2>
+        <p id="reward-text"></p>
+        <button type="button" id="next-level">Level seterusnya</button>
+        <button type="button" id="reward-collection" class="secondary">Semak Koleksi Warga</button>
+      </section>
+    </section>
+    <section id="finish" class="home" aria-labelledby="finish-title" hidden>
+      <div class="panel">
+        <h2 id="finish-title" tabindex="-1">Jejak Warga AR tamat!</h2>
+        <p id="finish-count"></p>
+        <button type="button" id="finish-collection">Semak Koleksi Warga</button>
+        <button type="button" id="finish-menu" class="secondary">‹ Menu Misi</button>
+      </div>
+    </section>
+    <section id="daily-result" class="home" aria-labelledby="daily-title" hidden>
+      <div class="panel">
+        <h2 id="daily-title" tabindex="-1">Misi Harian selesai</h2>
+        <p id="daily-score"></p>
+        <p id="daily-save" role="status"></p>
+        <button type="button" id="daily-retry-send" class="secondary" hidden>Hantar semula</button>
+        <button type="button" id="daily-retry">Cuba lagi</button>
+        <button type="button" id="daily-board" class="secondary">Papan Markah</button>
+      </div>
+    </section>
+    <section id="board" class="home" aria-labelledby="board-title" hidden>
+      <div class="panel">
+        <button type="button" id="board-back" class="secondary">‹ Misi Harian</button>
+        <h2 id="board-title">Papan Markah Misi Harian</h2>
+        <div class="tabs" role="tablist" aria-label="Tempoh markah">
+          <button type="button" role="tab" data-tab="daily">Hari Ini</button>
+          <button type="button" role="tab" data-tab="alltime">Keseluruhan</button>
+        </div>
+        <p id="board-sub"></p>
+        <div id="lb-body" aria-live="polite"></div>
+      </div>
+    </section>
+    <dialog id="dlg-profile" class="dialog">
+      <form id="profile-form" class="panel">
+        <h2>Profil Arked Warga</h2>
+        <label>Nama panggilan <input id="pf-name" maxlength="20" required></label>
+        <label>Kategori <select id="pf-type" required></select><small id="pf-type-hint" hidden></small></label>
+        <label>Kampus <select id="pf-campus" required></select></label>
+        <p id="pf-error" role="status"></p>
+        <div class="actions">
+          <button type="button" id="pf-cancel" class="secondary">Kembali</button>
+          <button type="submit">Simpan</button>
+        </div>
+      </form>
+    </dialog>
+    <noscript>Aktifkan JavaScript untuk bermain.</noscript>
+  </main>
+</body>
+</html>

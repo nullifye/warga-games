@@ -32,7 +32,7 @@ function h(tag, className, text) {
  * `subtitles`: per-tab overrides of the line under the title, (date) => text, e.g. Teka Kata's
  * Hari Ini with the date. `root`: where the markup is (the document by default).
  */
-export function createBoard({ game, subtitles = {}, root = document }) {
+export function createBoard({ game, subtitles = {}, root = document, fetchPlayers }) {
   const $ = (sel) => root.querySelector(sel);
   const buttons = [...root.querySelectorAll('.tabs [data-tab]')];
   let tab = 'daily';
@@ -55,18 +55,19 @@ export function createBoard({ game, subtitles = {}, root = document }) {
     const shown = tab;
     const date = todayKL();
     $('#board-sub').textContent = (subtitles[shown] ?? SUBTITLES[shown])(date);
-    if (!lb.boardsConfigured()) return message('Papan markah belum dikonfigurasi.');
+    if (!fetchPlayers && !lb.boardsConfigured()) return message('Papan markah belum dikonfigurasi.');
     $('#lb-body').replaceChildren(h('div', 'lb-loading', 'Memuatkan…'));
     const profile = loadProfile();
     try {
       const rows = shown === 'campus'
         ? await lb.topCampuses(game)
-        : await lb.topPlayers(game, profile?.playerId, shown === 'daily' ? date : null);
+        : fetchPlayers ? await fetchPlayers(shown, profile?.playerId)
+          : await lb.topPlayers(game, profile?.playerId, shown === 'daily' ? date : null);
       if (mine !== request) return;
       if (!rows?.length) return message(shown === 'daily' ? 'Belum ada markah hari ini. Jadilah yang pertama!' : 'Belum ada markah.');
       $('#lb-body').replaceChildren(shown === 'campus'
         ? lb.campusList(rows, profile?.campus)
-        : lb.playersList(rows, { showPlays: shown === 'daily' }));
+        : lb.playersList(rows, { showPlays: !fetchPlayers && shown === 'daily' }));
     } catch (err) {
       if (mine === request) message(`Gagal memuatkan: ${err.message}`, load);
     }
