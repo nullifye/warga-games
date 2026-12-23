@@ -189,7 +189,7 @@ body[data-screen='game'] {
    is the room either side of it). */
 .screen-game {
   --gr-pad: max(12px, calc((100vw - 540px) / 2));
-  --gr-bubble-h: clamp(54px, 9dvh, 70px); /* an order bubble's least height */
+  --gr-bubble-h: clamp(54px, calc(9 * var(--dvh, 1vh)), 70px); /* an order bubble's least height */
   position: fixed;
   inset: 0;
   z-index: 5;
@@ -343,7 +343,7 @@ body[data-screen='game'] {
 }
 
 .gr-sign b {
-  font-size: clamp(1rem, 3dvh, 1.35rem);
+  font-size: clamp(1rem, 3vh, 1.35rem); font-size: clamp(1rem, 3dvh, 1.35rem);
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -426,11 +426,11 @@ body[data-screen='game'] {
   justify-content: center;
 }
 
-.gr-o-top .gr-art { width: clamp(28px, 5.2dvh, 40px); height: clamp(28px, 5.2dvh, 40px); }
-.gr-o-lauk .gr-art { width: clamp(22px, 3.8dvh, 30px); height: clamp(22px, 3.8dvh, 30px); }
+.gr-o-top .gr-art { width: clamp(28px, 5.2vh, 40px); width: clamp(28px, 5.2dvh, 40px); height: clamp(28px, 5.2vh, 40px); height: clamp(28px, 5.2dvh, 40px); }
+.gr-o-lauk .gr-art { width: clamp(22px, 3.8vh, 30px); width: clamp(22px, 3.8dvh, 30px); height: clamp(22px, 3.8vh, 30px); height: clamp(22px, 3.8dvh, 30px); }
 
 .gr-person {
-  --gr-person-w: clamp(50px, 10dvh, 78px);
+  --gr-person-w: clamp(50px, calc(10 * var(--dvh, 1vh)), 78px);
   display: block;
   width: var(--gr-person-w);
   aspect-ratio: 64 / 72;
@@ -706,7 +706,7 @@ body[data-screen='game'] {
   display: grid;
   grid-template-rows: 1fr auto;
   justify-items: center;
-  min-height: clamp(76px, 11.5dvh, 96px);
+  min-height: clamp(76px, 11.5vh, 96px); min-height: clamp(76px, 11.5dvh, 96px);
   padding: 6px 0 0;
   overflow: hidden;
   border: 0;
@@ -730,8 +730,8 @@ body[data-screen='game'] {
 
 .gr-station .gr-art {
   align-self: center;
-  width: clamp(42px, 6.6dvh, 56px);
-  height: clamp(42px, 6.6dvh, 56px);
+  width: clamp(42px, 6.6vh, 56px); width: clamp(42px, 6.6dvh, 56px);
+  height: clamp(42px, 6.6vh, 56px); height: clamp(42px, 6.6dvh, 56px);
   padding: 4px;
   border-radius: 50%;
   background: var(--gr-plate);
@@ -1322,7 +1322,7 @@ body[data-screen='game'] {
 .gr-bubble .gr-o-lauk {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, clamp(22px, 3.8dvh, 30px));
+  grid-auto-columns: minmax(0, clamp(22px, 3.8vh, 30px)); grid-auto-columns: minmax(0, clamp(22px, 3.8dvh, 30px));
   justify-content: center;
   width: 100%;
 }
@@ -1380,6 +1380,6 @@ body[data-screen='game'] {
 
 /* A long level card (menu and warnings) scrolls on a short screen. */
 .gr-dialog-card {
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
   overflow-y: auto;
 }

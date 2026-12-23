@@ -42,7 +42,7 @@ body[data-screen='game'] { background: #24201c; }
   color: var(--ink);
   background: #24201c;
   position: relative;
-  height: 100dvh;
+  height: 100vh; height: 100dvh;
   min-height: 0;
   overflow: hidden;
   width: 100vw;

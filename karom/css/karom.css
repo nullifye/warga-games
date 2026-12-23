@@ -48,7 +48,7 @@ body[data-screen='game'] { background: #120d08; }
   color: var(--ink);
   background: radial-gradient(120% 80% at 50% 45%, #2a2015 0%, #120d08 70%);
   position: relative;
-  height: 100dvh;
+  height: 100vh; height: 100dvh;
   min-height: 0;
   overflow: hidden;
   width: 100vw;

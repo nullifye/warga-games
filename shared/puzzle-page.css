@@ -50,10 +50,10 @@ html.from-arked .profile-chip { margin-right: auto; }
 .dpad-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
 /* 2048 with the D-pad, as in Ular: a full-height screen with the board centred between the bar and
    the D-pad, which sits at the bottom. The board shrinks on short screens instead of scrolling. */
-.screen-game.with-dpad { height: 100dvh; min-height: 0; overflow: hidden; }
+.screen-game.with-dpad { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
 .screen-game.with-dpad .puzzle-stage { padding-bottom: 0; gap: 12px; }
 .screen-game.with-dpad .puzzle-status { margin-top: auto; }
-.screen-game.with-dpad .puzzle-grid { margin-bottom: auto; width: min(100%, 400px, calc(100dvh - 320px)); }
+.screen-game.with-dpad .puzzle-grid { margin-bottom: auto; width: min(100%, 400px, calc(100vh - 320px)); width: min(100%, 400px, calc(100dvh - 320px)); }
 /* Short phones: a smaller D-pad so the board keeps its room. */
 @media (max-height: 700px) { .dpad { grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(2, 48px); padding-bottom: 16px; } }
 .puzzle-tray { display:flex; width:min(100%,400px); gap:10px; }.puzzle-piece { flex:1 1 0; min-width:0; padding:0; height:72px; display:grid; place-items:center; }.puzzle-piece[aria-pressed='true'] { outline:3px solid var(--gold); }.piece-mini { position:relative; width:46px; height:46px; }.piece-mini i { position:absolute; width:13px; height:13px; border-radius:3px; background:var(--primary); }

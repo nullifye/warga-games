@@ -47,7 +47,7 @@
    wide (#app), but the game screen spans the whole window, or a wide window would slice the 3D
    scene off at the column's edges; the bar and status line stay in the column. */
 .screen-game {
-  height: 100dvh;
+  height: 100vh; height: 100dvh;
   min-height: 0;
   overflow: hidden;
   width: 100vw;

@@ -22,7 +22,7 @@
 .sd-stats { grid-template-columns: repeat(3, 1fr); }
 
 /* ---------- game ---------- */
-.screen-game { height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
+.screen-game { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
 .screen-game,
 .screen-game * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .sd-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
