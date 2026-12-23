@@ -47,7 +47,7 @@ body[data-screen='game'] { background: radial-gradient(circle at 50% 45%, #1e293
 }
 .screen-game .btn-ghost { color: var(--accent); }
 .screen-game .icon-btn { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line), var(--shadow); }
-.screen-game { position: relative; height: 100dvh; min-height: 0; overflow: hidden; gap: 8px; }
+.screen-game { position: relative; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; gap: 8px; }
 /* The cue's own layer over the whole screen: it isn't clipped to the table, passes under the
    bar, the players and the aim row, and never takes a tap. */
 .pl-cue-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }

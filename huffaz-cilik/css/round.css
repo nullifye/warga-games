@@ -5,14 +5,14 @@
 /* ---------- a written round ---------- */
 .screen-game,
 .screen-oral {
-  height: 100dvh;
+  height: 100vh; height: 100dvh;
   min-height: 0;
   overflow: hidden;
   overflow: visible clip; /* the keyboard's colour reaches the sides (base.css) */
 }
 
 .hc-class-game {
-  --stage-h: clamp(110px, 24dvh, 200px);
+  --stage-h: clamp(110px, calc(24 * var(--dvh, 1vh)), 200px);
   flex: none;
 }
 
@@ -45,7 +45,7 @@
 
 /* Typing: the keyboard needs the room, so the class shrinks. */
 .screen-game.typing .hc-class-game {
-  --stage-h: clamp(70px, 11dvh, 110px);
+  --stage-h: clamp(70px, calc(11 * var(--dvh, 1vh)), 110px);
 }
 
 .screen-game.typing .hc-talk {
@@ -727,7 +727,7 @@
    scrolling as far as can be. The Arabic stays large enough to read with its marks. */
 @media (max-height: 720px) {
   .hc-class-game {
-    --stage-h: clamp(76px, 16dvh, 130px);
+    --stage-h: clamp(76px, calc(16 * var(--dvh, 1vh)), 130px);
   }
 
   .screen-game .hc-talk {
@@ -784,6 +784,6 @@
    becomes a strip, still there to speak. */
 @media (max-height: 600px) {
   .hc-class-game {
-    --stage-h: clamp(60px, 12dvh, 90px);
+    --stage-h: clamp(60px, calc(12 * var(--dvh, 1vh)), 90px);
   }
 }

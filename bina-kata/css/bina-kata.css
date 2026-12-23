@@ -32,7 +32,7 @@
 
 /* ---------- game ---------- */
 /* The play screen fits the phone exactly: the words under the board scroll, not the page. */
-.screen-game { gap: 10px; height: 100dvh; min-height: 0; overflow: hidden; }
+.screen-game { gap: 10px; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
 .screen-game,
 .screen-game * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
@@ -108,7 +108,7 @@
 .bk-board {
   position: relative;
   align-self: center;
-  width: min(100%, 460px, calc(100dvh - 310px));
+  width: min(100%, 460px, calc(100vh - 310px)); width: min(100%, 460px, calc(100dvh - 310px));
   min-width: 240px;
   aspect-ratio: 1;
   padding: 12px;
@@ -119,7 +119,7 @@
   touch-action: none;
 }
 /* Ketik: the Padam / Hantar bar under the board takes about 60 px, so the board gives it room. */
-.screen-game.ketik .bk-board { width: min(100%, 460px, calc(100dvh - 382px)); }
+.screen-game.ketik .bk-board { width: min(100%, 460px, calc(100vh - 382px)); width: min(100%, 460px, calc(100dvh - 382px)); }
 /* No z-index on the grid or transform on a picked tile: each letter (.bk-ch) is lifted above the
    Leret beam while its tile stays below it. */
 .bk-grid { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; height: 100%; }
@@ -307,8 +307,8 @@
 
 /* Short phones: a smaller bar and dock, so the board keeps its room. */
 @media (max-height: 700px) {
-  .bk-board { width: min(100%, 420px, calc(100dvh - 290px)); }
-  .screen-game.ketik .bk-board { width: min(100%, 420px, calc(100dvh - 362px)); }
+  .bk-board { width: min(100%, 420px, calc(100vh - 290px)); width: min(100%, 420px, calc(100dvh - 290px)); }
+  .screen-game.ketik .bk-board { width: min(100%, 420px, calc(100vh - 362px)); width: min(100%, 420px, calc(100dvh - 362px)); }
   .bk-score b { font-size: 1.6rem; }
   .bk-time b { font-size: 1.4rem; }
   .bk-round { width: 56px; height: 56px; }

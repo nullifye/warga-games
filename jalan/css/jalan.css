@@ -251,7 +251,7 @@ body[data-screen='game'] {
 
 .screen-game {
   position: relative;
-  height: 100dvh;
+  height: 100vh; height: 100dvh;
   min-height: 0;
   overflow: hidden;
   width: 100vw;
@@ -488,7 +488,7 @@ body[data-screen='game'] {
 
 .jl-pad {
   width: clamp(76px, 22vw, 96px);
-  height: clamp(68px, 10dvh, 92px);
+  height: clamp(68px, 10vh, 92px); height: clamp(68px, 10dvh, 92px);
   border: 0;
   border-radius: 18px;
   background: var(--key);

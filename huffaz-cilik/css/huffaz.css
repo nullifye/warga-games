@@ -698,7 +698,7 @@ grid-column: 1 / -1;
    height, and the list takes what the bar and the hint leave. */
 .screen-map {
   height: 100vh;
-  height: 100dvh;
+  height: 100vh; height: 100dvh;
 }
 
 .hc-map-scroll {

@@ -114,7 +114,7 @@ body:not([data-screen='home']):not([data-screen='board']) {
 
 /* ---------- the test ---------- */
 .screen-game {
-  height: 100dvh;
+  height: 100vh; height: 100dvh;
   min-height: 0;
   overflow: hidden;
 }

@@ -50,7 +50,7 @@ body[data-screen='game'] { background: radial-gradient(circle at 50% 40%, #2c2a2
   --chalk-red: #fc8181;
   --chalk-green: #9ae6b4;
   color: var(--ink);
-  height: 100dvh;
+  height: 100vh; height: 100dvh;
   min-height: 0;
   overflow: hidden;
   display: flex;

@@ -168,7 +168,7 @@ body[data-screen='game'] { background: #0d1124; }
   color: var(--ink);
   background: #0d1124;
   position: relative;
-  height: 100dvh;
+  height: 100vh; height: 100dvh;
   min-height: 0;
   overflow: hidden;
   width: 100vw;

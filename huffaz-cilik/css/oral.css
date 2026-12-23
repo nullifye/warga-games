@@ -156,7 +156,7 @@
 
 /* The result needs the room: a smaller class above it. */
 .screen-oral:has(#oral-result:not([hidden])) .hc-class-game {
-  --stage-h: clamp(70px, 13dvh, 120px);
+  --stage-h: clamp(70px, calc(13 * var(--dvh, 1vh)), 120px);
 }
 
 .hc-mic {

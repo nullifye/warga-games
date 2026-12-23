@@ -65,7 +65,7 @@ body[data-screen='game'] { background: #4e3c2e; }
   color: var(--ink);
   /* A warm wood-brown room, lighter in the middle where the board is. */
   background: radial-gradient(120% 80% at 50% 45%, #6e5643 0%, #4e3c2e 75%);
-  height: 100dvh;
+  height: 100vh; height: 100dvh;
   min-height: 0;
   overflow: hidden;
   display: flex;

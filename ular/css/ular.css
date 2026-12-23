@@ -153,7 +153,7 @@ html.from-arked .profile-chip {
 
 /* ---------- game ---------- */
 .screen-game {
-  height: 100dvh;
+  height: 100vh; height: 100dvh;
   min-height: 0;
   overflow: hidden;
 }
